@@ -67,6 +67,7 @@ export function softwareRenderer(canvas,atlas,rig) {
     const offsetX=width*.5-cam.position.x*scale,offsetY=height*.5+cam.position.y*scale;
     depth.fill(-Infinity);pixels.fill(0);
     for(const {mesh,verts,colors,map,ids,positions} of batches){
+      if(!mesh.parent.visible || !mesh.visible)continue;
       const m=mesh.matrixWorld.elements;
       for(let t=0;t<positions.length;t+=3){
         const x=positions[t],y=positions[t+1],z=positions[t+2];
@@ -78,6 +79,7 @@ export function softwareRenderer(canvas,atlas,rig) {
     }
     ctx.putImageData(image,0,0);
     for(const lens of lenses){
+      if(!lens.visible)continue;
       const m=lens.matrixWorld.elements,aim=lens.material.uniforms.aim.value;
       ctx.save();
       ctx.setTransform(scale*m[0],-scale*m[1],-scale*m[4],scale*m[5],offsetX+m[12]*scale,offsetY-m[13]*scale);

@@ -2,22 +2,26 @@
 
 [Open the interactive Three.js portrait](https://rahul-gembali.github.io/strike-x105/)
 
-Move the cursor or drag one finger. The red optical cores lead the motion, then the helmet, chest, arms and equipment catch up at different rates. The hips shift, the thighs pivot about the knees and the feet stay planted. At the edge of the screen the chest turns about 26 degrees and banks about 9 degrees, with opposite shoulder lifts and delayed arm movement.
+Move the cursor or drag one finger to aim. The eyes respond first. The helmet, chest, shoulders, hips and legs follow a shared motion curve so that turns and reversals stay synchronized. The pelvis shifts toward the target and the knees pivot over planted feet. The rifle and shield have a small amount of follow-through.
 
 | Control | Action |
 | --- | --- |
+| Left, Front, Right or Q, W, E | Face left, forward or right |
+| Rotation slider | Inspect any angle from −90° to +90° |
+| Shield icon or G | Hide or show the rifle and shield together |
 | Full body, Torso, Head or 1–3 | Select a camera view |
 | Wheel, pinch, slider or + and − | Adjust zoom |
 | Arrow keys | Aim |
 | Tracking or T | Toggle movement |
 | F | Toggle fullscreen when supported |
-| Home or 0 | Reset framing and aim |
+| Home or 0 | Reset to the front, full body and centered aim |
 
 ## How it works
 
-The model is a front-view reconstruction using the supplied artwork as a texture atlas. The side walls, bevels, cross sections, joint cylinders and pivots are modeled in code. The silhouette and camera range are designed around that single view. Hidden surfaces are approximations. This is an interactive portrait with a limited range of motion.
+The supplied front image and two AI-generated profiles guide a jointed Three.js reconstruction. The two profiles are estimates of hidden detail. A single texture atlas wraps around the modeled geometry through the entire 180° viewing arc. Some seams and overlaps are visible at oblique angles. There is no rear view.
 
 - **armor.js** builds the articulated mesh and the eye and armor shaders. Front elevation coordinates correspond to pixels on the 1151 × 2048 atlas.
+- **profiles.js** builds contoured side armor, inner leg plates, bearings and weapon rails. The generated profiles occupy the second section of the texture atlas.
 - **viewer.js** owns the camera, pointer input, touch gestures, animation and resize handling.
 - **three.js** is a local bundle of Three.js r180. The page also bundles Anton and IBM Plex Mono with their license notices.
 

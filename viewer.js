@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import {buildSuit} from './armor.js?v=3';
+import {buildSuit} from './armor.js?v=4';
 
 const el=id=>document.getElementById(id);
 const canvas=el('scene'),scale=el('scale'),status=el('status');
@@ -7,13 +7,31 @@ const views=[...document.querySelectorAll('nav button')];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp;
 const {sin,exp}=Math;
-const aim=new T.Vector2(),eyes=aim.clone(),neck=aim.clone(),body=aim.clone(),arms=aim.clone(),hips=aim.clone(),gear=aim.clone();
+const aim=new T.Vector2(),eyes=aim.clone(),body=aim.clone(),gear=aim.clone();
 const damp=(v,target,k,dt)=>v.lerp(target,1-exp(-dt*k));
 let zoom=0,goal=0,tracking=true,touch=matchMedia('(pointer: coarse)').matches;
 let homeX=570,homeY=-1080;
 let idle=false,needsFrame=true;
 let w=0,h=0,renderer,rig,cam,scene,then=0,elapsed=0,raf;
 const fingers=new Map();
+let angle=0,turn=0,unit=1;
+const orbit=el('orbit');
+function faceDirection(degrees){
+  const d=clamp(degrees,-90,90);
+  turn=d*Math.PI/180;
+  orbit.value=d;
+  orbit.setAttribute('aria-valuetext',d===0?'Front':Math.abs(d)+' degrees '+(d<0?'left':'right'));
+  document.querySelectorAll('[data-angle]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.angle===d));
+  orbit.title=orbit.getAttribute('aria-valuetext');
+  aim.set(0,0);needsFrame=true;
+}
+function equipment(){
+  const visible=!rig.rifle.visible;
+  rig.rifle.visible=rig.shield.visible=visible;
+  el('gear').setAttribute('aria-pressed',visible);
+  el('gear').title=visible?'Hide rifle and shield (G)':'Show rifle and shield (G)';
+  needsFrame=true;
+}
 function setZoom(z){
   goal=clamp(z,0,2);
   scale.value=goal;
@@ -45,7 +63,7 @@ function controls(){
       setZoom(goal+Math.log(Math.max(distance(),1)/Math.max(prev,1)));return
     }
     if(fingers.has(e.pointerId))fingers.set(e.pointerId,e);
-    if(e.pointerType==='mouse'||e.target===canvas||canvas.hasPointerCapture(e.pointerId))point(e.clientX,e.clientY)
+    if(e.target===canvas||canvas.hasPointerCapture(e.pointerId))point(e.clientX,e.clientY)
   });
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);
@@ -60,6 +78,10 @@ function controls(){
   el('plus').onclick=()=>setZoom(goal+.25);
   el('minus').onclick=()=>setZoom(goal-.25);
   el('track').onclick=track;
+  el('gear').onclick=equipment;
+  document.querySelectorAll('[data-angle]').forEach(b=>b.onclick=()=>faceDirection(+b.dataset.angle));
+  orbit.oninput=()=>faceDirection(+orbit.value);
+  faceDirection(0);
   const fs=el('fullscreen');
   fs.hidden=!document.fullscreenEnabled;
   fs.onclick=async()=>{
@@ -76,9 +98,12 @@ function controls(){
     if(['1','2','3'].includes(k))setZoom(+k-1);
     if(k==='f'&&!fs.hidden)fs.click();
     if(k==='t')track();
+    if(k==='g')equipment();
+    if(k==='q'||k==='e'||k==='w')faceDirection(k==='q'?-90:k==='e'?90:0);
+    if(e.target===orbit&&k.startsWith('arrow'))return;
     if(k==='+'||k==='=')setZoom(goal+.25);
     if(k==='-')setZoom(goal-.25);
-    if(k==='0'||k==='home'){aim.set(0,0);setZoom(0)}
+    if(k==='0'||k==='home'){faceDirection(0);setZoom(0)}
     if(k.startsWith('arrow')&&tracking){
       e.preventDefault();
       aim.x=clamp(aim.x+.2*((k==='arrowright')-(k==='arrowleft')),-1,1);
@@ -93,11 +118,11 @@ function resize(){
 }
 function frame(){
   const narrow=w<=h||(w<=700&&h>540),wide=w/h>1.3;
-  const full=Math.max(1850/(narrow ? clamp(1-217/h,.51,.716) : .89), (narrow?1390:wide?1580:1460)*h/w);
+  const full=Math.max(1850/(narrow ? clamp(1-244/h,.48,.705) : .89), (narrow?1390:wide?1580:1460)*h/w);
   const torso=Math.max(963,Math.min(1370,1050*h/w));
-  const helmet=Math.max(460,435*h/w);
+  const helmet=Math.max(492,479*h/w);
   const a=zoom<=1?full:torso,b=zoom<=1?torso:helmet,t=zoom<=1?zoom:zoom-1;
-  const height=a*Math.pow(b/a,t),unit=h/height;
+  const height=a*Math.pow(b/a,t);unit=h/height;
   const center=narrow?620:558;
   const cy=zoom<=1?lerp(1080+(narrow?42:0),center,t):lerp(center,narrow?392:331,t);
   const cx=570+(narrow?10:0)*(1-Math.min(1,zoom))-(wide?Math.max(0,Math.min(w*.044,(w-1.2*h)*.18)):0)*Math.max(0,1-zoom)/unit;
@@ -108,39 +133,42 @@ function frame(){
   floor.style.cssText='width:'+1440*unit+'px;height:'+182*unit+'px;left:'+(w*.5+(570-cx)*unit)+'px;top:'+(h*.5+(1966-cy)*unit)+'px'
 }
 function pose(){
-  const {pelvis,waist,thorax,head,shield,rifle}=rig;
+  const {base,pelvis,waist,thorax,head,shield,rifle}=rig;
+  const profile=Math.abs(sin(angle));
+  base.rotation.set(.076*profile,angle,0,'XYZ');
   const breath=sin(elapsed*1.45),lift=sin(elapsed*1.45-.5);
-  const x=body.x,y=body.y,shift=32*hips.x;
-  // Bend the thighs about the stationary knees to transfer weight between feet.
-  pelvis.position.x=shift;
-  pelvis.position.y=157-9*hips.x**2+6*hips.y;
-  pelvis.rotation.set(-hips.y*.029,hips.x*.083,-hips.x*.029,'YXZ');
-  waist.rotation.set(-y*.063,x*.163,-x*.064,'YXZ');
-  thorax.rotation.set(-y*.079+breath*.008,x*.211,-x*.062,'YXZ');
+  // One filtered body input drives all load-bearing joints. Taper any
+  // further turn away from the camera at the ends of the profile arc.
+  const gain=u=>u*angle>0?Math.cos(angle):1;
+  const x=body.x*gain(body.x),y=body.y,shift=48*x;
+  const gx=gear.x*gain(gear.x),gy=gear.y;
+  pelvis.position.set(shift,157-12*x*x+8*y,-6*y);
+  pelvis.rotation.set(-y*.032,x*.166,-x*.052,'YXZ');
+  waist.rotation.set(-y*.06,x*.125,-x*.05,'YXZ');
+  thorax.rotation.set(-y*.079+breath*.008,x*.166,-x*.053,'YXZ');
   thorax.position.y=135+breath*4+9*y;
-  // The eyes lead the turn. Stabilize the helmet against the body bank.
-  head.rotation.set(-neck.y*.135+lift*.013,neck.x*.18-x*.087,x*.105-neck.x*.013,'YXZ');
-  rig.optics.forEach(fn=>fn(eyes.x,eyes.y,1.15+.13*breath));
-  const lag=x-arms.x;
+  head.position.z=37;
+  head.rotation.set(-y*.119+breath*.007,x*.163,x*.021,'YXZ');
+  rig.optics.forEach(fn=>fn(eyes.x,eyes.y,1.1+.1*breath,angle+.62*x));
   for(const s of [-1,1]){
-    const shoulder=rig['arm'+s],elbow=rig['elbow'+s];
-    const side=s*arms.x;
-    rig['thigh'+s].rotation.set(-s*hips.x*.034,hips.x*.048,-shift/313);
-    // Drop the far shoulder, raise and advance the near one. The upper arm
-    // counter-rotates so the forearm and the carried load can swing freely.
-    shoulder.position.set(s*(218+9*arms.x**2),175-17*side+9*arms.y,-side*21);
-    shoulder.rotation.set(.095*side-.12*arms.y,-.145*arms.x,
-      .128*arms.x+s*(.07*arms.y+.035*arms.x**2+.012*lift)-.058*lag-s*.103*Math.max(0,side),'YXZ');
-    elbow.rotation.set(-.135*arms.y-.072*side,-.05*arms.x,
-      .07*arms.x-s*.05*arms.y-.05*lag,'YXZ');
+    const side=s*x,shoulder=rig['arm'+s],elbow=rig['elbow'+s];
+    // Static ankle anchors. Rotate each shin about the ankle, then carry
+    // the attached thigh from the moving knee up to its hip socket.
+    const shin=rig['leg'+s],thigh=rig['thigh'+s];
+    shin.rotation.set(.021-.026*y-.018*side-.021*(1-x*x),x*.043,-.038*x,'YXZ');
+    thigh.rotation.set(-.087*side-.067*x*x+.038*y,.088*x,-.049*x,'YXZ');
+    shoulder.position.set(s*(218+9*x*x),163-17*side+9*y,-side*21-67);
+    shoulder.rotation.set(.095*side-.12*y,-.145*x,
+      .128*x+s*(.07*y+.035*x*x+.012*lift)-s*.103*Math.max(0,side),'YXZ');
+    elbow.rotation.set(-.135*y-.072*side,-.05*x,.07*x-s*.05*y,'YXZ');
   }
-  // Compensate at the wrists on diagonal turns to keep the equipment in frame.
-  shield.rotation.set(.08*gear.y,-.165*gear.x,-.108*gear.x+.075*Math.max(0,gear.x)-.035*gear.y-.094*gear.x*gear.y);
-  rifle.rotation.set(-.065*gear.y,-.085*gear.x,-.12*gear.x+.13*Math.min(0,gear.x)+.033*gear.y-.167*gear.x*gear.y);
-  // Leave the floor fixed at full length. Follow the helmet in tight views.
-  const close=T.MathUtils.smoothstep(zoom,.75,2);
-  cam.position.x=homeX+close*(115*x+22*neck.x);
-  cam.position.y=homeY+close*(27*y-26*x*x);
+  shield.rotation.set(.08*gy,-.165*gx+.44,-.108*gx+.075*Math.max(0,gx)-.035*gy-.094*gx*gy);
+  rifle.rotation.set(-.065*gy,-.085*gx-.4,-.12*gx+.13*Math.min(0,gx)+.033*gy-.167*gx*gy);
+  const close=T.MathUtils.smoothstep(zoom,.72,2);
+  const sideView=sin(angle);
+  cam.position.x=homeX+close*(156*x*Math.cos(angle)+sideView*(80-47*x*x-53*y));
+  cam.position.y=homeY+close*(28*y-21*x*x);
+  el('floor').style.transform='translate(-50%,-50%) translateX('+(sideView*unit*48)+'px) scaleX('+(1-.55*sideView**2)+')';
 }
 function animate(time){
   const dt=clamp((time-then)/1000,0,.25); then=time;
@@ -149,12 +177,14 @@ function animate(time){
   zoom=lerp(zoom,goal,reduced.matches?1:1-exp(-8*dt));
   if(Math.abs(zoom-goal)<.0005)zoom=goal;
   if(previous!==zoom)frame();
-  damp(eyes,aim,23,dt);damp(neck,aim,14,dt);damp(body,aim,8,dt);
-  damp(hips,aim,5.8,dt);damp(arms,aim,5,dt);damp(gear,aim,3.9,dt);
+  const prevAngle=angle;
+  angle=lerp(angle,turn,reduced.matches?1:1-exp(-8.8*dt));
+  if(Math.abs(turn-angle)<.0002)angle=turn;
+  damp(eyes,aim,23,dt);damp(body,aim,8.7,dt);damp(gear,aim,6.5,dt);
   pose();
   // A paused or reduced-motion view can keep its last frame when settled.
-  const settled=(!tracking||reduced.matches)&&zoom===goal&&gear.distanceToSquared(aim)<1e-7;
-  if(!idle||!settled||needsFrame||previous!==zoom)renderer.render(scene,cam);
+  const settled=(!tracking||reduced.matches)&&angle===turn&&zoom===goal&&gear.distanceToSquared(aim)<1e-7;
+  if(!idle||!settled||needsFrame||previous!==zoom||prevAngle!==angle)renderer.render(scene,cam);
   idle=settled;needsFrame=false;
   raf=requestAnimationFrame(animate)
 }
@@ -163,11 +193,17 @@ async function init(){
   const gl=canvas.getContext('webgl2',options);
   if(gl)renderer=new T.WebGLRenderer({canvas,context:gl,...options});
   scene=new T.Scene();cam=new T.OrthographicCamera(-1,1,1,-1,1,7000);
-  const atlas=await new T.TextureLoader().loadAsync('./livery.webp');
+  const loader=new T.TextureLoader();
+  const [front,profiles]=await Promise.all(['livery.webp','profiles.webp'].map(f=>loader.loadAsync('./'+f)));
+  // Shared UV space for both renderers. No camera-dependent texture swaps.
+  const sheet=document.createElement('canvas');sheet.width=2091;sheet.height=2048;
+  const ctx=sheet.getContext('2d');
+  ctx.drawImage(front.image,0,0);ctx.drawImage(profiles.image,1151,0);
+  const atlas=new T.CanvasTexture(sheet);
   atlas.colorSpace=T.SRGBColorSpace;if(gl)atlas.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   rig=buildSuit(atlas);
   if(!gl){
-    const {softwareRenderer}=await import('./software.js');
+    const {softwareRenderer}=await import('./software.js?v=4');
     renderer=softwareRenderer(canvas,atlas,rig)
   }
   const light=new T.DirectionalLight(0xfff7ee,2.6);light.position.set(4,6,4);
