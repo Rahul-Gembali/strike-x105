@@ -2,7 +2,7 @@
 
 [Open the interactive Three.js portrait](https://rahul-gembali.github.io/strike-x105/)
 
-Move the cursor or drag one finger. The red optical cores lead the motion, then the helmet, chest, arms and equipment catch up at different rates. The legs stay planted.
+Move the cursor or drag one finger. The red optical cores lead the motion, then the helmet, chest, arms and equipment catch up at different rates. The hips shift, the thighs pivot about the knees and the feet stay planted. At the edge of the screen the chest turns about 26 degrees and banks about 9 degrees, with opposite shoulder lifts and delayed arm movement.
 
 | Control | Action |
 | --- | --- |

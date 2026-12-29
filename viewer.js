@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import {buildSuit} from './armor.js';
+import {buildSuit} from './armor.js?v=3';
 
 const el=id=>document.getElementById(id);
 const canvas=el('scene'),scale=el('scale'),status=el('status');
@@ -7,9 +7,10 @@ const views=[...document.querySelectorAll('nav button')];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp;
 const {sin,exp}=Math;
-const aim=new T.Vector2(),eyes=aim.clone(),neck=aim.clone(),body=aim.clone(),arms=aim.clone();
+const aim=new T.Vector2(),eyes=aim.clone(),neck=aim.clone(),body=aim.clone(),arms=aim.clone(),hips=aim.clone(),gear=aim.clone();
 const damp=(v,target,k,dt)=>v.lerp(target,1-exp(-dt*k));
 let zoom=0,goal=0,tracking=true,touch=matchMedia('(pointer: coarse)').matches;
+let homeX=570,homeY=-1080;
 let idle=false,needsFrame=true;
 let w=0,h=0,renderer,rig,cam,scene,then=0,elapsed=0,raf;
 const fingers=new Map();
@@ -21,7 +22,9 @@ function setZoom(z){
 }
 function point(x,y){
   if(!tracking)return;
-  aim.set(clamp((x/w-.5)*2.5,-1,1),clamp(1-2*y/h,-1,1))
+  // Accelerate a little near center but keep turning all the way to the edge.
+  const u=clamp(2*x/w-1,-1,1);
+  aim.set(u*(1.23-.23*u*u),clamp(1-2*y/h,-1,1))
 }
 function track(){
   tracking=!tracking;
@@ -42,7 +45,7 @@ function controls(){
       setZoom(goal+Math.log(Math.max(distance(),1)/Math.max(prev,1)));return
     }
     if(fingers.has(e.pointerId))fingers.set(e.pointerId,e);
-    if(e.target===canvas||canvas.hasPointerCapture(e.pointerId))point(e.clientX,e.clientY)
+    if(e.pointerType==='mouse'||e.target===canvas||canvas.hasPointerCapture(e.pointerId))point(e.clientX,e.clientY)
   });
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);
@@ -90,19 +93,54 @@ function resize(){
 }
 function frame(){
   const narrow=w<=h||(w<=700&&h>540),wide=w/h>1.3;
-  const full=Math.max(1850/(narrow ? clamp(1-217/h,.51,.716) : .89), (narrow?1260:wide?1580:1460)*h/w);
-  const torso=Math.max(910,Math.min(1370,1050*h/w));
-  const helmet=Math.max(404,403*h/w);
+  const full=Math.max(1850/(narrow ? clamp(1-217/h,.51,.716) : .89), (narrow?1390:wide?1580:1460)*h/w);
+  const torso=Math.max(963,Math.min(1370,1050*h/w));
+  const helmet=Math.max(460,435*h/w);
   const a=zoom<=1?full:torso,b=zoom<=1?torso:helmet,t=zoom<=1?zoom:zoom-1;
   const height=a*Math.pow(b/a,t),unit=h/height;
   const center=narrow?620:558;
   const cy=zoom<=1?lerp(1080+(narrow?42:0),center,t):lerp(center,narrow?392:331,t);
-  const cx=570-(wide?Math.max(0,Math.min(w*.044,(w-1.2*h)*.18)):0)*Math.max(0,1-zoom)/unit;
-  cam.position.set(cx,-cy,3500);
+  const cx=570+(narrow?10:0)*(1-Math.min(1,zoom))-(wide?Math.max(0,Math.min(w*.044,(w-1.2*h)*.18)):0)*Math.max(0,1-zoom)/unit;
+  homeX=cx;homeY=-cy;cam.position.set(cx,-cy,3500);
   cam.left=-w/(2*unit);cam.right=-cam.left;cam.top=height/2;cam.bottom=-cam.top;
   cam.updateProjectionMatrix();
   const floor=el('floor');
   floor.style.cssText='width:'+1440*unit+'px;height:'+182*unit+'px;left:'+(w*.5+(570-cx)*unit)+'px;top:'+(h*.5+(1966-cy)*unit)+'px'
+}
+function pose(){
+  const {pelvis,waist,thorax,head,shield,rifle}=rig;
+  const breath=sin(elapsed*1.45),lift=sin(elapsed*1.45-.5);
+  const x=body.x,y=body.y,shift=32*hips.x;
+  // Bend the thighs about the stationary knees to transfer weight between feet.
+  pelvis.position.x=shift;
+  pelvis.position.y=157-9*hips.x**2+6*hips.y;
+  pelvis.rotation.set(-hips.y*.029,hips.x*.083,-hips.x*.029,'YXZ');
+  waist.rotation.set(-y*.063,x*.163,-x*.064,'YXZ');
+  thorax.rotation.set(-y*.079+breath*.008,x*.211,-x*.062,'YXZ');
+  thorax.position.y=135+breath*4+9*y;
+  // The eyes lead the turn. Stabilize the helmet against the body bank.
+  head.rotation.set(-neck.y*.135+lift*.013,neck.x*.18-x*.087,x*.105-neck.x*.013,'YXZ');
+  rig.optics.forEach(fn=>fn(eyes.x,eyes.y,1.15+.13*breath));
+  const lag=x-arms.x;
+  for(const s of [-1,1]){
+    const shoulder=rig['arm'+s],elbow=rig['elbow'+s];
+    const side=s*arms.x;
+    rig['thigh'+s].rotation.set(-s*hips.x*.034,hips.x*.048,-shift/313);
+    // Drop the far shoulder, raise and advance the near one. The upper arm
+    // counter-rotates so the forearm and the carried load can swing freely.
+    shoulder.position.set(s*(218+9*arms.x**2),175-17*side+9*arms.y,-side*21);
+    shoulder.rotation.set(.095*side-.12*arms.y,-.145*arms.x,
+      .128*arms.x+s*(.07*arms.y+.035*arms.x**2+.012*lift)-.058*lag-s*.103*Math.max(0,side),'YXZ');
+    elbow.rotation.set(-.135*arms.y-.072*side,-.05*arms.x,
+      .07*arms.x-s*.05*arms.y-.05*lag,'YXZ');
+  }
+  // Compensate at the wrists on diagonal turns to keep the equipment in frame.
+  shield.rotation.set(.08*gear.y,-.165*gear.x,-.108*gear.x+.075*Math.max(0,gear.x)-.035*gear.y-.094*gear.x*gear.y);
+  rifle.rotation.set(-.065*gear.y,-.085*gear.x,-.12*gear.x+.13*Math.min(0,gear.x)+.033*gear.y-.167*gear.x*gear.y);
+  // Leave the floor fixed at full length. Follow the helmet in tight views.
+  const close=T.MathUtils.smoothstep(zoom,.75,2);
+  cam.position.x=homeX+close*(115*x+22*neck.x);
+  cam.position.y=homeY+close*(27*y-26*x*x);
 }
 function animate(time){
   const dt=clamp((time-then)/1000,0,.25); then=time;
@@ -111,22 +149,11 @@ function animate(time){
   zoom=lerp(zoom,goal,reduced.matches?1:1-exp(-8*dt));
   if(Math.abs(zoom-goal)<.0005)zoom=goal;
   if(previous!==zoom)frame();
-  damp(eyes,aim,21,dt);damp(neck,aim,10,dt);damp(body,aim,5.8,dt);damp(arms,aim,3.8,dt);
-  const breath=sin(elapsed*1.45),lift=sin(elapsed*1.45-.5);
-  const {pelvis,waist,thorax,head,shield,rifle}=rig;
-  pelvis.rotation.y=body.x*.036;
-  waist.rotation.set(-body.y*.039,body.x*.066,-body.x*.018);
-  thorax.rotation.set(-body.y*.063+breath*.005,body.x*.104,-body.x*.009);
-  thorax.position.y=135+breath*3;
-  head.rotation.set(-neck.y*.155+lift*.011,neck.x*.205,-neck.x*.032);
-  rig.optics.forEach(fn=>fn(eyes.x,eyes.y,1.15+.13*breath));
-  for(const s of [-1,1]){
-    rig['arm'+s].rotation.set(.05*arms.y,-.07*arms.x,s*(.022*arms.y+lift*.006)+.026*arms.x);
-    rig['elbow'+s].rotation.set(.068*arms.y,.018*arms.x,.015*arms.x);
-  }
-  shield.rotation.y=-arms.x*.042;rifle.rotation.z=-arms.x*.025;
+  damp(eyes,aim,23,dt);damp(neck,aim,14,dt);damp(body,aim,8,dt);
+  damp(hips,aim,5.8,dt);damp(arms,aim,5,dt);damp(gear,aim,3.9,dt);
+  pose();
   // A paused or reduced-motion view can keep its last frame when settled.
-  const settled=(!tracking||reduced.matches)&&zoom===goal&&arms.distanceToSquared(aim)<1e-7;
+  const settled=(!tracking||reduced.matches)&&zoom===goal&&gear.distanceToSquared(aim)<1e-7;
   if(!idle||!settled||needsFrame||previous!==zoom)renderer.render(scene,cam);
   idle=settled;needsFrame=false;
   raf=requestAnimationFrame(animate)
