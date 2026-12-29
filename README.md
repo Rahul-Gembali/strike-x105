@@ -23,6 +23,6 @@ The model is a front-view reconstruction using the supplied artwork as a texture
 
 Serve this folder over HTTP, for example with `python -m http.server 8000`, and open [localhost](http://localhost:8000). GitHub Pages serves the repository root on main. No API keys, backend or external runtime downloads are needed.
 
-WebGL 2 is required for the live model. The page shows the supplied reference when initialization fails. Reduced motion disables idle movement and camera easing.
+The default renderer uses WebGL 2. When it is unavailable, software.js projects and depth-tests the same Three.js triangles on the CPU with simplified lighting. The supplied reference is shown only if initialization fails. Reduced motion disables idle movement and camera easing.
 
 Unofficial fan project. Gundam and its associated designs belong to their respective rights holders.

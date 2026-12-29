@@ -132,11 +132,17 @@ function animate(time){
   raf=requestAnimationFrame(animate)
 }
 async function init(){
-  renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
+  const options={alpha:true,antialias:true,powerPreference:'high-performance'};
+  const gl=canvas.getContext('webgl2',options);
+  if(gl)renderer=new T.WebGLRenderer({canvas,context:gl,...options});
   scene=new T.Scene();cam=new T.OrthographicCamera(-1,1,1,-1,1,7000);
   const atlas=await new T.TextureLoader().loadAsync('./livery.webp');
-  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  atlas.colorSpace=T.SRGBColorSpace;if(gl)atlas.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   rig=buildSuit(atlas);
+  if(!gl){
+    const {softwareRenderer}=await import('./software.js');
+    renderer=softwareRenderer(canvas,atlas,rig)
+  }
   const light=new T.DirectionalLight(0xfff7ee,2.6);light.position.set(4,6,4);
   scene.add(rig.base,light,new T.HemisphereLight(0xe7edff,0xe09725,1.15));
   resize();frame();controls();window.onresize=()=>{resize();frame()};
@@ -150,6 +156,6 @@ async function init(){
 init().catch(error=>{
   console.error(error);
   document.body.classList.add('fallback');
-  status.textContent='3D unavailable. Enable WebGL 2 and reload to interact.';
+  status.textContent='Unable to load the model. Reload to retry.';
   status.hidden=false
 });
