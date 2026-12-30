@@ -1,9 +1,9 @@
-import {foundry} from './foundry.js?v=10';
-import {limbs} from './limbs.js?v=10';
-import {equipment} from './equipment.js?v=10';
+import {foundry} from './foundry.js?v=11';
+import {limbs} from './limbs.js?v=11';
+import {equipment} from './equipment.js?v=11';
 export const paint={
-  white:0xeeeae4,ivory:0xcac9c9,grey:0x9698a0,blue:0x103bc2,royal:0x244fd1,navy:0x0c2164,
-  scarlet:0xec3026,red:0xbd1916,wine:0x701410,
+  white:0xcdd0d2,ivory:0xadb2b7,grey:0x828b96,blue:0x123ba9,royal:0x2148b7,navy:0x0c245b,
+  scarlet:0xde3028,red:0xb6201a,wine:0x701a13,
   gold:0x1f9ad29,brass:0x1a86616,black:0x10121c,ink:0x120252e,steel:0x149505c,alloy:0x19aa0a8,
   light:0x2ff1010,lens:0x21482fc,hot:0x2fff1e3
 };

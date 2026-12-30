@@ -1,4 +1,4 @@
-import {stencil} from './equipment.js?v=10';
+import {stencil} from './equipment.js?v=11';
 // Paired mechanisms are drawn on the positive-X side and reflected by use().
 export function limbs(f,paint,s){
   const {joint,use,body,panel,flank,axle,line,rig}=f;

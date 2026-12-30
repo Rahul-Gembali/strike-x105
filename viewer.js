@@ -1,6 +1,6 @@
-import {bake} from './occlusion.js?v=10';
+import {bake} from './occlusion.js?v=11';
 import * as T from './three.js';
-import {buildSuit} from './armor.js?v=10';
+import {buildSuit} from './armor.js?v=11';
 
 const el=id=>document.getElementById(id);
 const canvas=el('scene'),scale=el('scale'),status=el('status');
@@ -408,7 +408,7 @@ async function init(){
   scene.add(rig.base);
   prepareContacts();
   if(!gl){
-    const {softwareRenderer}=await import('./software.js?v=10');
+    const {softwareRenderer}=await import('./software.js?v=11');
     renderer=softwareRenderer(canvas,rig)
   }
   resize();frame();controls();window.onresize=()=>{resize();frame()};
