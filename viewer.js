@@ -1,6 +1,6 @@
-import {bake} from './occlusion.js?v=8';
+import {bake} from './occlusion.js?v=9';
 import * as T from './three.js';
-import {buildSuit} from './armor.js?v=8';
+import {buildSuit} from './armor.js?v=9';
 
 const el=id=>document.getElementById(id);
 const canvas=el('scene'),scale=el('scale'),status=el('status');
@@ -139,7 +139,7 @@ function frame(){
   const narrow=w<=h||(w<=700&&h>540),wide=w/h>1.3;
   const full=Math.max(narrow?1940*h/(2*aimHeight):1910/.89, (narrow?1490:wide?1580:1460)*h/w);
   const torso=Math.max(963,Math.min(1370,1050*h/w));
-  const helmet=Math.max(492,479*h/w);
+  const helmet=Math.max(521,552*h/w);
   const a=zoom<=1?full:torso,b=zoom<=1?torso:helmet,t=zoom<=1?zoom:zoom-1;
   const height=a*Math.pow(b/a,t);unit=h/height;
   const center=narrow?620:558;
@@ -210,11 +210,54 @@ function stance(s,lateral,forward,y,reach){
   thigh.quaternion.premultiply(swing).premultiply(inverse);
 }
 
+// Critically damped angular response. Evaluate the spring exactly over the
+// frame interval, including on slow phones and after a dropped frame.
+const upAxis=new T.Vector3(0,1,0);
+const neck=aim.clone(),velocity=aim.clone();
+function followHead(dt){
+  const rate=26,decay=exp(-rate*dt);
+  for(const key of ['x','y']){
+    const displacement=neck[key]-aim[key];
+    const drift=velocity[key]+rate*displacement;
+    neck[key]=aim[key]+(displacement+dt*drift)*decay;
+    velocity[key]=(velocity[key]-rate*dt*drift)*decay
+  }
+}
+function look(head,breath){
+  const view=Math.cos(angle),side=sin(angle);
+  // When seen edge-on, allow a look over the shoulder in either direction.
+  const steering=clamp(2.45*view+.78,-1,1);
+  const sweep=steering*neck.x*(1-.26*Math.max(0,side*neck.x));
+  const turn=clamp(sweep*1.22-.22*sweep*sweep*sweep,-1,1);
+  const up=neck.y,down=Math.max(0,-up),moving=clamp(velocity.x*.09,-1,1);
+  const idle=tracking&&!reduced.matches;
+  const scan=idle ? .023*sin(.79*elapsed)*sin(.51*elapsed)*(1-.8*Math.abs(turn)):0;
+  const yaw=.54*turn+scan+.085*(eyes.x-neck.x)*steering*(1-turn*turn);
+  const pitch=-up*(up>0 ? .304 : .216)+.017*breath+.032*Math.abs(turn);
+  const bank=-.07*turn+.045*moving*steering+(idle ? .011*sin(elapsed*1.27):0);
+  head.rotation.set(pitch,yaw,bank,'YXZ');
+  // Rotate around the socket inside the helmet, allowing the neck to
+  // extend on down-look so the chin clears the collar.
+  pivot.set(0,35,-14).applyQuaternion(head.quaternion);
+  head.position.set(7*turn,319+down*27+Math.abs(turn)*4+breath*1.8,18+down*7).sub(pivot);
+  for(const s of [-1,1]){
+    const rod=rig['ram'+s];
+    target.set(36*s,18,26).applyQuaternion(head.quaternion).add(head.position).sub(rod.position);
+    rod.scale.y=target.length()/60;
+    rod.quaternion.setFromUnitVectors(upAxis,target.normalize())
+  }
+  const focus=clamp(eyes.x*.76+(eyes.x-neck.x)*.52,-1,1);
+  const gazeY=clamp(eyes.y*.85+(eyes.y-neck.y)*.54,-1,1);
+  const gazeX=focus*steering;
+  rig.optics.forEach(fn=>fn(gazeX,gazeY));
+  rig.uniforms.gaze.value.set(gazeX,gazeY)
+}
+
 function pose(){
   const {base,pelvis,waist,thorax,head,shield,rifle}=rig;
   const profile=Math.abs(sin(angle));
   base.rotation.set(.006*profile,angle,0,'XYZ');
-  const breath=sin(elapsed*1.45),lift=sin(elapsed*1.45-.5);
+  const breath=tracking&&!reduced.matches?sin(elapsed*1.45):0,lift=tracking&&!reduced.matches?sin(elapsed*1.45-.5):0;
   // Resolve motion across the full orbit. Reverse steering when viewing
   // the back, so the suit follows the same screen-space target.
   const gain=u=>Math.cos(angle)<0?Math.cos(angle):u*angle>0?Math.cos(angle):1;
@@ -229,9 +272,7 @@ function pose(){
   waist.rotation.set(-y*.06+forward*.045,x*.125,-lateral*.05,'YXZ');
   thorax.rotation.set(-y*.079+breath*.008,x*.166,-x*.053,'YXZ');
   thorax.position.y=135+breath*4+9*y;
-  head.position.set(0,280,32);
-  head.rotation.set(-y*.119+breath*.007,x*.163,x*.021,'YXZ');
-  rig.optics.forEach(fn=>fn(eyes.x,eyes.y,1.1+.1*breath,angle+.62*x));
+  look(head,breath);
   for(const s of [-1,1]){
     const side=s*x,shoulder=rig['arm'+s],elbow=rig['elbow'+s];
     stance(s,lateral,forward,y,reach);
@@ -250,6 +291,12 @@ function pose(){
   // Project each contact patch independently. Its screen height changes
   // with perspective when the near foot passes in front of the far foot.
   base.updateMatrixWorld(true);
+  if(close>0){
+    // Follow the skull center without locking the face to screen center.
+    pivot.set(0,89,4).applyMatrix4(head.matrixWorld);
+    cam.position.x=lerp(cam.position.x,pivot.x,close*.61);
+    cam.position.y=lerp(cam.position.y,homeY+(pivot.y+298)*.7,close)
+  }
   for(const s of [-1,1]){
     const foot=rig['foot'+s],shadow=contacts[s<0?0:1];
     pivot.set(34*s,-190,66).applyMatrix4(foot.matrixWorld);
@@ -261,6 +308,19 @@ function pose(){
     shadow.style.transform='translate(-50%,-50%) scaleX('+(1+.22*profile)+')';
   }
 }
+let lag=0,depthPass;
+function renderSuit(){
+  if(!depthPass){renderer.render(scene,cam);return}
+  // Reject hidden fragments before running the multilayer paint shader.
+  // Both passes must use the same perspective transform and depth values.
+  renderer.clear();
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=true;
+  scene.overrideMaterial=depthPass;
+  renderer.render(scene,cam);
+  scene.overrideMaterial=null;
+  renderer.render(scene,cam)
+}
 function animate(time){
   const dt=clamp((time-then)/1000,0,.25); then=time;
   if(!reduced.matches&&tracking)elapsed+=dt;
@@ -271,14 +331,55 @@ function animate(time){
   const prevAngle=angle;
   angle=lerp(angle,turn,reduced.matches?1:1-exp(-8.8*dt));
   if(Math.abs(turn-angle)<.0002)angle=turn;
-  damp(eyes,aim,23,dt);damp(body,aim,8.7,dt);damp(gear,aim,6.5,dt);
+  damp(eyes,aim,34,dt);followHead(dt);damp(body,aim,8.7,dt);damp(gear,aim,6.5,dt);
+  if(rig.uniforms.quick){
+    if(!idle)lag=clamp(lag+(dt>.034?1:-.3),0,15);
+    const inMotion=angle!==turn||zoom!==goal||body.distanceToSquared(aim)>.0003;
+    const quality=lag>=4&&inMotion?1:0;
+    if(quality!==rig.uniforms.quick.value)needsFrame=true;
+    rig.uniforms.quick.value=quality
+  }
   pose();
   // A paused or reduced-motion view can keep its last frame when settled.
-  const settled=(!tracking||reduced.matches)&&angle===turn&&zoom===goal&&gear.distanceToSquared(aim)<1e-7;
-  if(!idle||!settled||needsFrame||previous!==zoom||prevAngle!==angle)renderer.render(scene,cam);
+  const settled=(!tracking||reduced.matches)&&angle===turn&&zoom===goal&&gear.distanceToSquared(aim)<1e-7&&neck.distanceToSquared(aim)<1e-8&&velocity.lengthSq()<1e-6;
+  if(!idle||!settled||needsFrame||previous!==zoom||prevAngle!==angle)renderSuit();
   idle=settled;needsFrame=false;
   raf=requestAnimationFrame(animate)
 }
+// A stationary high key casts a fresh shadow map from the moving parts.
+// Its direction matches the rectangular key used by the paint shader.
+function studio(){
+  const light=new T.DirectionalLight(0xffffff,1);
+  light.position.set(1770,1020,1300);
+  light.target.position.set(570,-1080,0);
+  scene.add(light,light.target);
+  light.castShadow=true;
+  const shadow=light.shadow;
+  const size=touch?1024:1536;
+  shadow.mapSize.set(size,size);
+  // Switch to a shorter filter only for slow devices in motion.
+  rig.uniforms.quick={value:0};
+  Object.assign(shadow.camera,{left:-995,right:995,top:995,bottom:-995,near:900,far:4560});
+  shadow.camera.updateProjectionMatrix();
+  const uniforms=rig.uniforms;
+  uniforms.keyMatrix={value:shadow.matrix};
+  uniforms.keyMap={value:null};
+  uniforms.texel={value:1/size};
+  rig.base.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    mesh.castShadow=true;
+    mesh.onBeforeRender=()=>{uniforms.keyMap.value=shadow.map.texture}
+  });
+  renderer.shadowMap.enabled=true;
+  renderer.autoClear=false;
+  renderer.setClearColor(0x000000,0);
+  depthPass=new T.ShaderMaterial({
+    uniforms:rig.uniforms,side:T.DoubleSide,colorWrite:false,
+    vertexShader:rig.base.getObjectByName('head armor').material.vertexShader,
+    fragmentShader:'void main(){gl_FragColor=vec4(0.);}'
+  });
+}
+
 async function init(){
   const options={alpha:true,antialias:true,powerPreference:'high-performance'};
   const gl=canvas.getContext('webgl2',options);
@@ -288,12 +389,12 @@ async function init(){
   scene.add(rig.base);
   prepareContacts();
   if(!gl){
-    const {softwareRenderer}=await import('./software.js?v=8');
+    const {softwareRenderer}=await import('./software.js?v=9');
     renderer=softwareRenderer(canvas,rig)
   }
   resize();frame();controls();window.onresize=()=>{resize();frame()};
   pose();
-  if(gl)bake(rig);
+  if(gl){bake(rig);studio()}
   status.hidden=true;
   animate(performance.now());
   document.onvisibilitychange=()=>{

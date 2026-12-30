@@ -2,7 +2,7 @@
 
 [Open the interactive Three.js portrait](https://rahul-gembali.github.io/strike-x105/)
 
-Move the cursor or drag one finger to aim. The eyes respond first. The helmet, chest, shoulders, hips and legs follow a shared motion curve so that turns and reversals stay synchronized. The pelvis shifts toward the target. Knees and thighs turn independently as weight transfers through the ankles. Diagonal upward input lifts the unloaded heel, with a small recovery step toward the target and ground clearance calculated from the modeled boot sole. At full side angles the weight shift continues along the depth axis. The rifle and shield have a small amount of follow-through.
+Move the cursor or drag one finger to aim. The eyes respond first. A critically damped neck follows the gaze independently, with about 31° of yaw each way relative to the chest. The collar extends when looking down, and paired tie rods follow the helmet. The slower torso and hip response carries the movement into the stance. The pelvis shifts toward the target. Knees and thighs turn independently as weight transfers through the ankles. Diagonal upward input lifts the unloaded heel, with a small recovery step toward the target and ground clearance calculated from the modeled boot sole. At full side angles the weight shift continues along the depth axis. The rifle and shield have a small amount of follow-through.
 
 | Control | Action |
 | --- | --- |
@@ -33,6 +33,6 @@ The archived profile tools and reference images remain in the repository for com
 
 Serve this folder over HTTP, for example with `python -m http.server 8000`, and open [localhost](http://localhost:8000). GitHub Pages serves the repository root on main. No API keys, backend or external runtime downloads are needed.
 
-The default renderer uses WebGL 2. When it is unavailable, software.js projects and depth-tests the same Three.js triangles on the CPU with simplified lighting. Reduced motion disables idle movement and camera easing.
+The WebGL 2 renderer uses a depth prepass, dynamic key shadows, GGX highlights, rectangular studio reflections, and procedural enamel wear. It reduces filter samples during motion if rendering slows. When it is unavailable, software.js projects and depth-tests the same Three.js triangles on the CPU with simplified lighting. Reduced motion disables idle movement and camera easing.
 
 Unofficial fan project. Gundam and its associated designs belong to their respective rights holders.

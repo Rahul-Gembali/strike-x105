@@ -6,7 +6,7 @@ export function softwareRenderer(canvas,rig){
   rig.base.traverse(mesh=>{
     if(!mesh.isMesh)return;
     const a=mesh.geometry.attributes;
-    parts.push({mesh,pos:a.position.array,colors:a.paint.array,kind:a.finish.array,
+    parts.push({mesh,pos:a.position.array,colors:a.paint.array,kind:a.finish.array,edge:a.edge.array,
       normals:a.normal.array,v:new Float32Array(a.position.array.length)});
   });
   const byte=v=>Math.min(255,Math.round(255*Math.pow(Math.max(0,v),.4545)));
@@ -14,7 +14,7 @@ export function softwareRenderer(canvas,rig){
     scene.updateMatrixWorld();
     depth.fill(-Infinity);const px=image.data;px.fill(0);
     const scale=width/(cam.right-cam.left),distance=rig.uniforms.distanceToModel.value,clay=rig.uniforms.clay.value;
-    for(const {mesh,pos,colors,kind,normals,v} of parts){
+    for(const {mesh,pos,colors,kind,normals,edge,v} of parts){
       if(!mesh.parent.visible)continue;
       const m=mesh.matrixWorld.elements;
       for(let i=0;i<pos.length;i+=3){
@@ -34,14 +34,19 @@ export function softwareRenderer(canvas,rig){
         const u=normals[i],h=normals[i+1],l=normals[i+2];
         const nz=m[2]*u+m[6]*h+m[10]*l,sign=nz<0?-1:1;
         const nx=sign*(m[0]*u+m[4]*h+m[8]*l),ny=sign*(m[1]*u+m[5]*h+m[9]*l);
-        const key=Math.max(0,nx*.475+ny*.72+Math.abs(nz)*.51);
+        const key=Math.max(0,nx*.437+ny*.764+Math.abs(nz)*.473);
         const fill=Math.max(0,-nx*.71+ny*.36+Math.abs(nz)*.61);
         const bounce=Math.max(0,-ny),mat=kind[i/3];
-        const spec=Math.pow(Math.max(0,nx*.30+ny*.49+Math.abs(nz)*.815),36)*(mat===1?.34:.13);
+        const gloss=mat===1?.59:.21;
+        const shine=Math.pow(Math.max(0,nx*.254+ny*.312+Math.abs(nz)*.915),38);
+        const strip=Math.pow(Math.max(0,-nx*.511+ny*.12+Math.abs(nz)*.85),76);
+        const spec=(shine+strip*.58)*gloss;
+        const seam=edge[i]!==100||edge[i+1]!==100||edge[i+2]!==100;
         const rgb=j=>{
           const base=clay ? .58 : colors[i+j];
           if(!clay&&mat===2)return byte(base*2.4);
-          return byte(base*(.085+key+fill*(.31+.038*j)+bounce*(.43-.19*j))+spec)
+          const value=base*(.064+key*1.28+fill*(.245+.038*j)+bounce*(.49-.21*j))+spec;
+          return byte(value<.68?value:.68+.32*(value-.68)/(value-.36))
         };
         const red=rgb(0),green=rgb(1),blue=rgb(2);
         for(let row=c;row<=d;row++){
@@ -51,7 +56,15 @@ export function softwareRenderer(canvas,rig){
             const dist=z+r*(v[i+5]-z)+s*(v[i+8]-z);
             if(dist<=depth[j])continue;
             depth[j]=dist;
-            const p=j*4;px[p]=red;px[p+1]=green;px[p+2]=blue;px[p+3]=255
+            const p=j*4;
+            let gain=1;
+            if(seam){
+              const t=1-r-s;
+              const distance=Math.min(t*edge[i]+r*edge[i+3]+s*edge[i+6],
+                t*edge[i+1]+r*edge[i+4]+s*edge[i+7],t*edge[i+2]+r*edge[i+5]+s*edge[i+8]);
+              gain=distance<.62?.67:distance<1.7?1.1:1
+            }
+            px[p]=red*gain;px[p+1]=green*gain;px[p+2]=blue*gain;px[p+3]=255
           }
         }
       }
@@ -66,7 +79,19 @@ export function softwareRenderer(canvas,rig){
       }
       px[j*4]*=ao;px[j*4+1]*=ao;px[j*4+2]*=ao
     }
-    ctx.putImageData(image,0,0)
+    ctx.putImageData(image,0,0);
+    if(!clay){
+      ctx.save();ctx.globalCompositeOperation='lighter';
+      for(const s of [-1,1]){
+        const o=rig['optic'+s].matrixWorld.elements, k=scale/(1-o[14]/distance);
+        const x=width*.5+k*(o[12]-cam.position.x),y=height*.5-k*(o[13]-cam.position.y);
+        if(x<0||x>=width||y<0||y>=height||depth[Math.floor(y)*width+Math.floor(x)]>o[14]*k+12*k)continue;
+        const radius=24*k,halo=ctx.createRadialGradient(x,y,0,x,y,radius);
+        halo.addColorStop(0,'#ff593dca');halo.addColorStop(.45,'#ff10004a');halo.addColorStop(1,'#ff100000');
+        ctx.fillStyle=halo;ctx.fillRect(x-radius,y-radius,2*radius,2*radius)
+      }
+      ctx.restore()
+    }
   }
   return {
     setPixelRatio(n){ratio=n},

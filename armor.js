@@ -1,6 +1,6 @@
-import {foundry} from './foundry.js?v=8';
-import {limbs} from './limbs.js?v=8';
-import {equipment} from './equipment.js?v=8';
+import {foundry} from './foundry.js?v=9';
+import {limbs} from './limbs.js?v=9';
+import {equipment} from './equipment.js?v=9';
 export const paint={
   white:0xeeeae4,ivory:0xcac9c9,grey:0x9698a0,blue:0x103bc2,royal:0x244fd1,navy:0x0c2164,
   scarlet:0xec3026,red:0xbd1916,wine:0x701410,
@@ -14,11 +14,21 @@ export function buildSuit(){
     w=joint(p,'waist',0,798,0),t=joint(w,'thorax',0,663,0),h=joint(t,'head',0,391,18);
   rig.optics=[];
   use(t);
-  axle(V,[0,364,0],[0,448,0],41,58,18);
-  for(let y=382;y<=414;y+=10)axle(S,[0,y,0],[0,y+4,0],48,49,16);
+  axle(V,[0,335,0],[0,448,0],41,58,18);
+  for(let y=356;y<=414;y+=10)axle(S,[0,y,0],[0,y+4,0],48,49,16);
+  // The two tie rods pivot between the collar and the helmet.
+  for(const s of [-1,1]){
+    const ram=joint(t,'ram'+s,44*s,420,48);
+    use(ram,s);
+    const pin=y=>[44,y,48];
+    axle(V,pin(423),pin(402),9,9);
+    axle(A,pin(403),pin(399),9,8);
+    axle(H,pin(399),pin(368),5,5);
+    axle(S,pin(370),pin(360),8,7);
+  }
   use(h);
   body(K,[[238,0,0,43,48],[282,0,6,78,78],[353,0,8,73,77],[388,0,1,53,56]],14);
-  body(W,[[208,0,-9,17,21],[214,0,-10,38,43],[231,0,-10,60,67],[251,0,-11,73,77],[278,0,-11,81,85],[300,0,-12,83,87],[309,0,-15,80,78]],28);
+  body(W,[[208,0,-9,17,21],[210,0,-10,27,33],[214,0,-10,38,43],[222,0,-10,51,57],[231,0,-10,60,67],[251,0,-11,73,77],[278,0,-11,81,85],[300,0,-12,83,87],[309,0,-15,80,78]],44);
   body(I,[[296,0,-32,77,68],[328,0,-38,81,66],[367,0,-37,79,60],[381,0,-32,65,47]],14);
   // Crown, forward optical module and the lock at the V-fin root.
   body(W,[[177,0,47,13,15],[182,0,42,17,28],[207,0,27,21,53],[240,0,20,23,66],[260,0,44,22,44]]);
@@ -26,15 +36,27 @@ export function buildSuit(){
   panel(lens,(x,y)=>77+(y-181)*.28,5,1,[[-10,197],[9,197],[11,232],[-11,232]]);
   panel(R,123,43,4,[[-19,245],[19,245],[21,280],[0,309],[-21,280]]);
   panel(M,126,6,2,[[-11,250],[11,250],[7,265],[-7,265]]);
+  axle(S,[0,212,86],[0,212,89],8.7,8.3,16);
+  axle(lens,[0,212,89],[0,212,90],6.2,6.2,16);
+  for(let x=-1;x<=1;x++)line(V,[[x*4,251,127],[x*3,261,127]],.95);
   // Segmented mask. The nose and jaw stand clear of the recessed optics.
   for(const s of [-1,1]){
     use(h,s);
+    // Follow the dome curvature with fine engraved service-panel joints.
+    const crown=(y,w,h,arc)=>[w*Math.sin(arc),y,-10+h*Math.cos(arc)];
+    const track=[[214,38,43],[222,51,57],[231,60,67],[251,73,77],[278,81,85]];
+    line(G,track.map(([y,w,h])=>crown(y,w+.3,h+.3,.65+(y-214)*.003)),.72);
+    line(G,Array.from({length:16},(_,i)=>crown(231,60.3,67.3,.72+i*.14)),.65);
     const slope=(x,y)=>112-.43*x+.12*(y-308);
     panel(K,slope,26,3,[[0,304],[61,291],[61,325],[32,345],[0,337]]);
     panel(M,(x,y)=>slope(x,y)+3,5,1,[[4,317],[48,304],[48,322],[28,334],[5,330]]);
     panel(light,(x,y)=>slope(x,y)+5,3,1,[[9,320],[44,310],[43,320],[28,328],[9,325]]);
     panel(W,(x,y)=>slope(x,y)+10,36,3,[[1,279],[46,259],[71,278],[67,301],[8,319],[0,313]]);
-    line(G,[[48,268,96],[51,290,96],[64,300,93]],.9);
+    const brow=(x,y)=>[x,y,slope(x,y)+10.45];
+    line(G,[brow(46,265),brow(50,289),brow(63,299)],.89);
+    line(G,[brow(24,291),brow(40,298),brow(44,306)],.71);
+    axle(V,brow(58,281),[58,281,slope(58,281)+13],3.5,3,8);
+    axle(Y,[58,281,slope(58,281)+13],[58,281,slope(58,281)+14],1.65,1.3,8);
     const jaw=(x,y)=>126-.71*x-.12*Math.abs(y-351);
     panel(I,jaw,29,3,[[0,332],[27,339],[46,326],[39,365],[18,390],[0,386]]);
     for(let y=347;y<=368;y+=10)line(K,[[0,y,jaw(0,y)+1],[10,y+4,jaw(10,y+4)+1]],1.65);
@@ -50,7 +72,9 @@ export function buildSuit(){
     for(let y=303;y<366;y+=19)flank(H,94,11,1,[[3,y],[37,y+1],[37,y+5],[5,y+5]]);
     flank(I,97,8,2,[[-64,313],[-43,296],[-9,295],[-5,352],[-30,367],[-65,353]]);
     for(const [z,y] of [[-43,305],[-18,347],[-57,345]])axle(S,[95,y,z],[99,y,z],2,1.6,6);
-    line(D,[[98,330,-51],[98,330,-34]],1);
+    line(D,[[98,330,-51],[98,330,-34]],1.1);
+    for(let i=0;i<3;i++) line(S,[[98,333+i*2,-51],[98,333+i*2,-36-i*3]],.48);
+    for(let i=0;i<3;i++)flank(K,91,12,1,[[7,309+19*i],[34,310+19*i],[34,320+19*i],[8,320+19*i]]);
     axle(S,[76,276,26],[84,276,26],7,7,10);
     axle(Y,[84,276,26],[86,276,26],3,3,8);
     // Tapered aerials have a distinct spine along the upper edge.
