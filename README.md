@@ -2,7 +2,7 @@
 
 [Open the interactive Three.js portrait](https://rahul-gembali.github.io/strike-x105/)
 
-Move the cursor or drag one finger to aim. The eyes respond first. The helmet, chest, shoulders, hips and legs follow a shared motion curve so that turns and reversals stay synchronized. The pelvis shifts toward the target and the knees pivot over planted feet. The rifle and shield have a small amount of follow-through.
+Move the cursor or drag one finger to aim. The eyes respond first. The helmet, chest, shoulders, hips and legs follow a shared motion curve so that turns and reversals stay synchronized. The pelvis shifts toward the target. Knees and thighs turn independently as weight transfers through the ankles. Diagonal upward input lifts the unloaded heel, with a small recovery step toward the target and ground clearance calculated from the modeled boot sole. At full side angles the weight shift continues along the depth axis. The rifle and shield have a small amount of follow-through.
 
 | Control | Action |
 | --- | --- |
@@ -18,7 +18,7 @@ Move the cursor or drag one finger to aim. The eyes respond first. The helmet, c
 
 ## How it works
 
-The supplied front image and two AI-generated profiles guide a jointed Three.js reconstruction. The two profiles are estimates of hidden detail. A single texture atlas wraps around the modeled geometry through the entire 180° viewing arc. Some seams and overlaps are visible at oblique angles. There is no rear view.
+The supplied front image and two AI-generated profiles guide a jointed Three.js reconstruction. The two profiles are estimates of hidden detail. A single texture atlas wraps around the modeled geometry through the entire 180° viewing arc. The body uses a 0.735 front-to-back scale to keep the side profile slimmer while preserving the front shoulder span. Some seams and overlaps are visible at oblique angles. There is no rear view.
 
 - **armor.js** builds the articulated mesh and the eye and armor shaders. Front elevation coordinates correspond to pixels on the 1151 × 2048 atlas.
 - **profiles.js** builds contoured side armor, inner leg plates, bearings and weapon rails. The generated profiles occupy the second section of the texture atlas.

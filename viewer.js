@@ -14,6 +14,7 @@ let homeX=570,homeY=-1080;
 let idle=false,needsFrame=true;
 let w=0,h=0,renderer,rig,cam,scene,then=0,elapsed=0,raf;
 const fingers=new Map();
+let stageCenter=.5,aimHeight=.5;
 let angle=0,turn=0,unit=1;
 const orbit=el('orbit');
 function faceDirection(degrees){
@@ -42,7 +43,7 @@ function point(x,y){
   if(!tracking)return;
   // Accelerate a little near center but keep turning all the way to the edge.
   const u=clamp(2*x/w-1,-1,1);
-  aim.set(u*(1.23-.23*u*u),clamp(1-2*y/h,-1,1))
+  aim.set(u*(1.23-.23*u*u),clamp((stageCenter-y)/aimHeight,-1,1))
 }
 function track(){
   tracking=!tracking;
@@ -63,7 +64,8 @@ function controls(){
       setZoom(goal+Math.log(Math.max(distance(),1)/Math.max(prev,1)));return
     }
     if(fingers.has(e.pointerId))fingers.set(e.pointerId,e);
-    if(e.target===canvas||canvas.hasPointerCapture(e.pointerId))point(e.clientX,e.clientY)
+    if(e.target===canvas||canvas.hasPointerCapture(e.pointerId)||
+      (e.pointerType==='mouse'&&!e.buttons&&!e.target.closest('.rotate,.zoom,nav,button,input')))point(e.clientX,e.clientY)
   });
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);
@@ -113,18 +115,24 @@ function controls(){
 }
 function resize(){
   needsFrame=true;w=innerWidth;h=innerHeight;
+  // Reserve the actual space occupied by the two mobile control rows.
+  const narrow=w<=h||(w<=700&&h>540);
+  const top=narrow?document.querySelector('.identity').getBoundingClientRect().bottom+12:0;
+  const bottom=narrow?document.querySelector('.rotate').getBoundingClientRect().top-18:h;
+  stageCenter=(top+bottom)*.5;
+  aimHeight=Math.max(h*.2,(bottom-top)*.5);
   renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio||1,1.22),2.25,Math.sqrt(3400000/(w*h))));
   renderer.setSize(w,h,false);
 }
 function frame(){
   const narrow=w<=h||(w<=700&&h>540),wide=w/h>1.3;
-  const full=Math.max(1850/(narrow ? clamp(1-244/h,.48,.705) : .89), (narrow?1390:wide?1580:1460)*h/w);
+  const full=Math.max(narrow?1880*h/(2*aimHeight):1850/.89, (narrow?1390:wide?1580:1460)*h/w);
   const torso=Math.max(963,Math.min(1370,1050*h/w));
   const helmet=Math.max(492,479*h/w);
   const a=zoom<=1?full:torso,b=zoom<=1?torso:helmet,t=zoom<=1?zoom:zoom-1;
   const height=a*Math.pow(b/a,t);unit=h/height;
   const center=narrow?620:558;
-  const cy=zoom<=1?lerp(1080+(narrow?42:0),center,t):lerp(center,narrow?392:331,t);
+  const cy=zoom<=1?lerp(1080+(h*.5-stageCenter)*full/h,center,t):lerp(center,narrow?392:331,t);
   const cx=570+(narrow?10:0)*(1-Math.min(1,zoom))-(wide?Math.max(0,Math.min(w*.044,(w-1.2*h)*.18)):0)*Math.max(0,1-zoom)/unit;
   homeX=cx;homeY=-cy;cam.position.set(cx,-cy,3500);
   cam.left=-w/(2*unit);cam.right=-cam.left;cam.top=height/2;cam.bottom=-cam.top;
@@ -132,6 +140,64 @@ function frame(){
   const floor=el('floor');
   floor.style.cssText='width:'+1440*unit+'px;height:'+182*unit+'px;left:'+(w*.5+(570-cx)*unit)+'px;top:'+(h*.5+(1966-cy)*unit)+'px'
 }
+// Work in the suit's rest frame, before the turntable rotates it.
+// Align the two rigid links independently so the shin doesn't inherit
+// the full heel pitch and the thigh continues to point into its socket.
+const ankleToKnee=new T.Vector3(),kneeToHip=new T.Vector3(),target=new T.Vector3();
+const pivot=new T.Vector3(),delta=new T.Vector3(),knee=new T.Vector3();
+const up=new T.Vector3(0,1,0),swing=new T.Group().quaternion.clone(),inverse=swing.clone();
+const contacts=document.querySelectorAll('#floor i');
+const soles=new Map();
+function prepareContacts(){
+  for(const s of [-1,1]){
+    const foot=rig['foot'+s];
+    const mesh=foot.children.find(child=>child.name===foot.name+' armor');
+    const verts=mesh.geometry.attributes.position;
+    const points=[];
+    for(let i=0;i<verts.count;i++)if(verts.getY(i)<-125)
+      points.push(new T.Vector3(verts.getX(i),verts.getY(i),verts.getZ(i)));
+    soles.set(s,{points,ground:Math.min(...points.map(p=>p.y))})
+  }
+}
+const contactHeight=new T.Vector3();
+function stance(s,lateral,forward,y,reach){
+  const foot=rig['foot'+s],shin=rig['leg'+s],thigh=rig['thigh'+s];
+  const trail=Math.max(0,-s*lateral),upward=Math.max(0,y),crouch=Math.max(0,-y);
+  const rise=trail*(.38+.62*upward)+Math.max(0,forward)*(.24+.24*upward);
+  const roll=trail*(.068+.105*upward);
+  // Roll onto the front inside corner of the unloaded boot. Keep that
+  // contact point fixed, including as the boot turns toward the target.
+  pivot.set(-s*75,-194,185);
+  foot.rotation.set(.255*rise,.16*lateral*(.22+trail),s*roll,'YXZ');
+  foot.position.set(s*316,-720,36).add(pivot).sub(delta.copy(pivot).applyQuaternion(foot.quaternion));
+  // A small recovery step lets the unloaded foot follow diagonally.
+  // Measure sole clearance so the boot stays above the floor while rolling.
+  foot.position.x+=lateral*(17+26*trail)*upward;
+  foot.position.z+=forward*(16+16*upward);
+  const sole=soles.get(s);let lowest=Infinity;
+  for(const v of sole.points)lowest=Math.min(lowest,contactHeight.copy(v).applyQuaternion(foot.quaternion).y);
+  foot.position.y=-720+sole.ground-lowest+trail*upward*12;
+  contacts[s<0?0:1].style.opacity=1-.58*rise;
+
+  // Move each knee toward the pointer and bend forward under load.
+  const drive=lateral*(56+20*upward);
+  const bend=forward*54+56*crouch+rise*53+reach*18;
+  ankleToKnee.set(-113*s,545,-36).normalize();
+  target.set(-113*s+drive,545,-36+bend).normalize();
+  shin.quaternion.setFromAxisAngle(up,.14*lateral);
+  swing.setFromUnitVectors(ankleToKnee.applyQuaternion(shin.quaternion),target);
+  shin.quaternion.premultiply(swing);
+  knee.copy(thigh.position).applyQuaternion(shin.quaternion).add(foot.position);
+  inverse.copy(shin.quaternion).invert();
+  shin.quaternion.premultiply(swing.copy(foot.quaternion).invert());
+
+  kneeToHip.set(-68*s,332,0).normalize();
+  target.set(135*s,0,0).applyQuaternion(rig.pelvis.quaternion).add(rig.pelvis.position).sub(knee).normalize();
+  thigh.quaternion.setFromAxisAngle(up,.18*lateral);
+  swing.setFromUnitVectors(kneeToHip.applyQuaternion(thigh.quaternion),target);
+  thigh.quaternion.premultiply(swing).premultiply(inverse);
+}
+
 function pose(){
   const {base,pelvis,waist,thorax,head,shield,rifle}=rig;
   const profile=Math.abs(sin(angle));
@@ -140,11 +206,15 @@ function pose(){
   // One filtered body input drives all load-bearing joints. Taper any
   // further turn away from the camera at the ends of the profile arc.
   const gain=u=>u*angle>0?Math.cos(angle):1;
-  const x=body.x*gain(body.x),y=body.y,shift=48*x;
+  const x=body.x*gain(body.x),y=body.y;
+  // Resolve screen-space weight transfer along both model axes. Turning
+  // stops at the profile limit but leaning continues all the way to the edge.
+  const lateral=body.x*Math.cos(angle),forward=body.x*sin(angle);
+  const reach=body.x*body.x,shift=lateral*(68+9*Math.max(0,y));
   const gx=gear.x*gain(gear.x),gy=gear.y;
-  pelvis.position.set(shift,157-12*x*x+8*y,-6*y);
-  pelvis.rotation.set(-y*.032,x*.166,-x*.052,'YXZ');
-  waist.rotation.set(-y*.06,x*.125,-x*.05,'YXZ');
+  pelvis.position.set(shift,157-14*reach+7*y-25*Math.max(0,-y),forward*67-6*y);
+  pelvis.rotation.set(-y*.032+forward*.048,x*.166,-lateral*.064,'YXZ');
+  waist.rotation.set(-y*.06+forward*.045,x*.125,-lateral*.05,'YXZ');
   thorax.rotation.set(-y*.079+breath*.008,x*.166,-x*.053,'YXZ');
   thorax.position.y=135+breath*4+9*y;
   head.position.z=37;
@@ -152,11 +222,7 @@ function pose(){
   rig.optics.forEach(fn=>fn(eyes.x,eyes.y,1.1+.1*breath,angle+.62*x));
   for(const s of [-1,1]){
     const side=s*x,shoulder=rig['arm'+s],elbow=rig['elbow'+s];
-    // Static ankle anchors. Rotate each shin about the ankle, then carry
-    // the attached thigh from the moving knee up to its hip socket.
-    const shin=rig['leg'+s],thigh=rig['thigh'+s];
-    shin.rotation.set(.021-.026*y-.018*side-.021*(1-x*x),x*.043,-.038*x,'YXZ');
-    thigh.rotation.set(-.087*side-.067*x*x+.038*y,.088*x,-.049*x,'YXZ');
+    stance(s,lateral,forward,y,reach);
     shoulder.position.set(s*(218+9*x*x),163-17*side+9*y,-side*21-67);
     shoulder.rotation.set(.095*side-.12*y,-.145*x,
       .128*x+s*(.07*y+.035*x*x+.012*lift)-s*.103*Math.max(0,side),'YXZ');
@@ -166,7 +232,7 @@ function pose(){
   rifle.rotation.set(-.065*gy,-.085*gx-.4,-.12*gx+.13*Math.min(0,gx)+.033*gy-.167*gx*gy);
   const close=T.MathUtils.smoothstep(zoom,.72,2);
   const sideView=sin(angle);
-  cam.position.x=homeX+close*(156*x*Math.cos(angle)+sideView*(80-47*x*x-53*y));
+  cam.position.x=homeX+close*(183*x*Math.cos(angle)+sideView*(65-38*x*x-47*y+90*forward));
   cam.position.y=homeY+close*(28*y-21*x*x);
   el('floor').style.transform='translate(-50%,-50%) translateX('+(sideView*unit*48)+'px) scaleX('+(1-.55*sideView**2)+')';
 }
@@ -202,6 +268,11 @@ async function init(){
   const atlas=new T.CanvasTexture(sheet);
   atlas.colorSpace=T.SRGBColorSpace;if(gl)atlas.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   rig=buildSuit(atlas);
+  // Narrow the suit front-to-back without reducing its shoulder span.
+  // Keep some extra room for the helmet and its protruding visor.
+  rig.base.scale.z=.735;
+  rig.head.scale.z=1.12;
+  prepareContacts();
   if(!gl){
     const {softwareRenderer}=await import('./software.js?v=4');
     renderer=softwareRenderer(canvas,atlas,rig)
