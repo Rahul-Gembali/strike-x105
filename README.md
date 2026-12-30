@@ -6,8 +6,9 @@ Move the cursor or drag one finger to aim. The eyes respond first. The helmet, c
 
 | Control | Action |
 | --- | --- |
-| Left, Front, Right or Q, W, E | Face left, forward or right |
-| Rotation slider | Inspect any angle from −90° to +90° |
+| Left, Front, Right, Back or Q, W, E, B | Face a side, the front or the rear |
+| Rotation slider | Inspect any angle from −180° to +180° |
+| Cube icon or C | Toggle unpainted geometry inspection |
 | Shield icon or G | Hide or show the rifle and shield together |
 | Full body, Torso, Head or 1–3 | Select a camera view |
 | Wheel, pinch, slider or + and − | Adjust zoom |
@@ -18,15 +19,20 @@ Move the cursor or drag one finger to aim. The eyes respond first. The helmet, c
 
 ## How it works
 
-The supplied front image and two AI-generated profiles guide a jointed Three.js reconstruction. The two profiles are estimates of hidden detail. Each major armor assembly is a single closed contoured shell. The front and profile textures blend across shared surfaces throughout the 180° viewing arc. The helmet’s emissive eye tracking is evaluated on the shell itself. Individually traced cross sections shape the hip skirt, thigh, knee crest, calf, ankle cuff and boot. The visor and chest vents use matched landmarks to reduce doubled markings as the viewing angle changes. The unseen details are approximate and some texture transitions may still be visible at oblique angles. There is no rear view.
+The current model is built entirely from articulated geometry in Three.js. The reference photograph guides proportions and paint colors. No photograph, profile image, or external model is loaded at runtime. The side and rear mechanisms are an interpretation of the front reference. The robot is a visual model, so its joints do not simulate mechanical stops or armor collisions.
 
-- **armor.js** builds the articulated mesh and the eye and armor shaders. Front elevation coordinates correspond to pixels on the 1151 × 2048 atlas.
-- **continuous.js** builds the closed lofted armor shells, integrated front/side UVs, and separate mechanical joints and equipment. The generated profiles occupy the second section of the texture atlas.
-- **viewer.js** owns the camera, pointer input, touch gestures, animation and resize handling.
+- **foundry.js** generates machined polygon profiles, variable-section casings, shafts, face borders and paint finishes. It batches static pieces into one triangle mesh per moving group.
+- **armor.js** assembles the skeleton, moving optics, helmet, torso, backpack, waist and hip guards.
+- **limbs.js** models the shoulders, arm mechanisms, finger segments, leg and foot assemblies.
+- **equipment.js** builds the shield and rifle and forms the identification markings from strokes.
+- **occlusion.js** creates sixteen depth maps in the neutral pose for local shading. Moving parts keep this shading as they articulate. This approximates ambient occlusion and does not simulate light transport between moving parts.
+- **viewer.js** handles aim, turntable, framing, boot contact, tracking and gestures. Its perspective projection is applied in the vertex shader and mirrored in the canvas renderer.
 - **three.js** is a local bundle of Three.js r180. The page also bundles Anton and IBM Plex Mono with their license notices.
+
+The archived profile tools and reference images remain in the repository for comparison with previous versions.
 
 Serve this folder over HTTP, for example with `python -m http.server 8000`, and open [localhost](http://localhost:8000). GitHub Pages serves the repository root on main. No API keys, backend or external runtime downloads are needed.
 
-The default renderer uses WebGL 2. When it is unavailable, software.js projects and depth-tests the same Three.js triangles on the CPU with simplified lighting. The supplied reference is shown only if initialization fails. Reduced motion disables idle movement and camera easing.
+The default renderer uses WebGL 2. When it is unavailable, software.js projects and depth-tests the same Three.js triangles on the CPU with simplified lighting. Reduced motion disables idle movement and camera easing.
 
 Unofficial fan project. Gundam and its associated designs belong to their respective rights holders.

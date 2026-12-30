@@ -6,8 +6,7 @@
 <meta name="theme-color" content="#ffc400">
 <title>Strike Gundam • Mecha Lab</title>
 <link rel="icon" href="mark.svg">
-<link rel="preload" href="livery.webp" as="image" crossorigin>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <main aria-label="Interactive Strike Gundam">
@@ -19,6 +18,7 @@
     <div class="brand"><img src="mark.svg" alt=""><span>MECHA LAB</span></div>
     <div class="tools">
       <button id="track" aria-label="Toggle tracking" aria-pressed="true"><i></i><span>Tracking</span></button>
+      <button id="clay" class="circle" title="Inspect unpainted geometry (C)" aria-label="Unpainted model" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10"/><path fill="currentColor" stroke="none" d="M12 12v10l9-5V7z"/></svg></button>
       <button id="gear" aria-label="Rifle and shield" title="Hide rifle and shield (G)" class="circle" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 5 12 2l8 3v7q0 5-8 10-8-5-8-10zM12 6v12M8 10h8"/></svg></button>
       <button id="fullscreen" class="circle" aria-label="Enter fullscreen" title="Fullscreen (F)">
         <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
@@ -35,8 +35,8 @@
     <button id="minus" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
   </div>
   <div class="rotate" role="group" aria-label="Viewing angle">
-    <div class="axis"><button data-angle="-90" title="Left profile (Q)">‹ Left</button><button id="heading" data-angle="0" title="Face front (W)">Front</button><button data-angle="90" title="Right profile (E)">Right ›</button></div>
-    <input id="orbit" aria-label="Rotate model" type="range" min="-90" max="90" step="1" value="0">
+    <div class="axis"><button data-angle="-90" title="Left profile (Q)">Left</button><button id="heading" data-angle="0" title="Face front (W)">Front</button><button data-angle="90" title="Right profile (E)">Right</button><button data-angle="180" title="Back (B)">Back</button></div>
+    <input id="orbit" aria-label="Rotate model" type="range" min="-180" max="180" step="1" value="0">
   </div>
   <footer>
     <div class="hint"><svg viewBox="0 0 24 24"><path d="M9 2H2v7m13-7h7v7m0 6v7h-7M2 15v7h7M7 7l4 11 2-5 5-2z"/></svg><span id="hint">Move cursor to track</span></div>
@@ -48,5 +48,5 @@
   </footer>
   <p id="status" role="status">Loading model…</p>
 </main>
-<script type="module" src="viewer.js?v=7"></script>
+<script type="module" src="viewer.js?v=8"></script>
 </body></html>

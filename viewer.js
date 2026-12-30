@@ -1,5 +1,6 @@
+import {bake} from './occlusion.js?v=8';
 import * as T from './three.js';
-import {buildSuit} from './armor.js?v=7';
+import {buildSuit} from './armor.js?v=8';
 
 const el=id=>document.getElementById(id);
 const canvas=el('scene'),scale=el('scale'),status=el('status');
@@ -18,13 +19,20 @@ let stageCenter=.5,aimHeight=.5;
 let angle=0,turn=0,unit=1;
 const orbit=el('orbit');
 function faceDirection(degrees){
-  const d=clamp(degrees,-90,90);
+  const d=clamp(degrees,-180,180);
   turn=d*Math.PI/180;
   orbit.value=d;
   orbit.setAttribute('aria-valuetext',d===0?'Front':Math.abs(d)+' degrees '+(d<0?'left':'right'));
-  document.querySelectorAll('[data-angle]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.angle===d));
+  document.querySelectorAll('[data-angle]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.angle===d||(+b.dataset.angle===180&&d===-180)));
   orbit.title=orbit.getAttribute('aria-valuetext');
   aim.set(0,0);needsFrame=true;
+}
+function inspect(){
+  const clay=rig.uniforms.clay;
+  clay.value=1-clay.value;
+  el('clay').setAttribute('aria-pressed',!!clay.value);
+  el('clay').title=clay.value?'Show paint (C)':'Inspect unpainted geometry (C)';
+  needsFrame=true
 }
 function equipment(){
   const visible=!rig.rifle.visible;
@@ -81,6 +89,7 @@ function controls(){
   el('minus').onclick=()=>setZoom(goal-.25);
   el('track').onclick=track;
   el('gear').onclick=equipment;
+  el('clay').onclick=inspect;
   document.querySelectorAll('[data-angle]').forEach(b=>b.onclick=()=>faceDirection(+b.dataset.angle));
   orbit.oninput=()=>faceDirection(+orbit.value);
   faceDirection(0);
@@ -101,6 +110,8 @@ function controls(){
     if(k==='f'&&!fs.hidden)fs.click();
     if(k==='t')track();
     if(k==='g')equipment();
+    if(k==='c')inspect();
+    if(k==='b')faceDirection(180);
     if(k==='q'||k==='e'||k==='w')faceDirection(k==='q'?-90:k==='e'?90:0);
     if(e.target===orbit&&k.startsWith('arrow'))return;
     if(k==='+'||k==='=')setZoom(goal+.25);
@@ -126,7 +137,7 @@ function resize(){
 }
 function frame(){
   const narrow=w<=h||(w<=700&&h>540),wide=w/h>1.3;
-  const full=Math.max(narrow?1880*h/(2*aimHeight):1850/.89, (narrow?1430:wide?1580:1460)*h/w);
+  const full=Math.max(narrow?1940*h/(2*aimHeight):1910/.89, (narrow?1490:wide?1580:1460)*h/w);
   const torso=Math.max(963,Math.min(1370,1050*h/w));
   const helmet=Math.max(492,479*h/w);
   const a=zoom<=1?full:torso,b=zoom<=1?torso:helmet,t=zoom<=1?zoom:zoom-1;
@@ -137,6 +148,7 @@ function frame(){
   homeX=cx;homeY=-cy;cam.position.set(cx,-cy,3500);
   cam.left=-w/(2*unit);cam.right=-cam.left;cam.top=height/2;cam.bottom=-cam.top;
   cam.updateProjectionMatrix();
+  rig.uniforms.distanceToModel.value=6800-1750*Math.min(2,zoom);
   const floor=el('floor');
   floor.style.cssText='width:'+1440*unit+'px;height:'+182*unit+'px;left:'+(w*.5+(570-cx)*unit)+'px;top:'+(h*.5+(1966-cy)*unit)+'px'
 }
@@ -201,11 +213,11 @@ function stance(s,lateral,forward,y,reach){
 function pose(){
   const {base,pelvis,waist,thorax,head,shield,rifle}=rig;
   const profile=Math.abs(sin(angle));
-  base.rotation.set(.018*profile,angle,0,'XYZ');
+  base.rotation.set(.006*profile,angle,0,'XYZ');
   const breath=sin(elapsed*1.45),lift=sin(elapsed*1.45-.5);
-  // One filtered body input drives all load-bearing joints. Taper any
-  // further turn away from the camera at the ends of the profile arc.
-  const gain=u=>u*angle>0?Math.cos(angle):1;
+  // Resolve motion across the full orbit. Reverse steering when viewing
+  // the back, so the suit follows the same screen-space target.
+  const gain=u=>Math.cos(angle)<0?Math.cos(angle):u*angle>0?Math.cos(angle):1;
   const x=body.x*gain(body.x),y=body.y;
   // Resolve screen-space weight transfer along both model axes. Turning
   // stops at the profile limit but leaning continues all the way to the edge.
@@ -235,7 +247,19 @@ function pose(){
   const sideView=sin(angle);
   cam.position.x=homeX+close*(183*x*Math.cos(angle)+sideView*(65-38*x*x-47*y+90*forward));
   cam.position.y=homeY+close*(28*y-21*x*x);
-  el('floor').style.transform='translate(-50%,-50%) translateX('+(sideView*unit*48)+'px) scaleX('+(1-.55*sideView**2)+')';
+  // Project each contact patch independently. Its screen height changes
+  // with perspective when the near foot passes in front of the far foot.
+  base.updateMatrixWorld(true);
+  for(const s of [-1,1]){
+    const foot=rig['foot'+s],shadow=contacts[s<0?0:1];
+    pivot.set(34*s,-190,66).applyMatrix4(foot.matrixWorld);
+    const perspective=1-pivot.z/rig.uniforms.distanceToModel.value;
+    const sx=(pivot.x-cam.position.x)*unit/perspective;
+    const sy=(1991+cam.position.y)*unit/perspective;
+    shadow.style.left=(50+100*(sx-(570-homeX)*unit)/(1440*unit))+'%';
+    shadow.style.top=(50+100*(sy-(1966+homeY)*unit)/(182*unit))+'%';
+    shadow.style.transform='translate(-50%,-50%) scaleX('+(1+.22*profile)+')';
+  }
 }
 function animate(time){
   const dt=clamp((time-then)/1000,0,.25); then=time;
@@ -260,40 +284,16 @@ async function init(){
   const gl=canvas.getContext('webgl2',options);
   if(gl)renderer=new T.WebGLRenderer({canvas,context:gl,...options});
   scene=new T.Scene();cam=new T.OrthographicCamera(-1,1,1,-1,1,7000);
-  const loader=new T.TextureLoader();
-  const [front,profiles]=await Promise.all(['livery.webp','profiles.webp'].map(f=>loader.loadAsync('./'+f)));
-  // Both renderers sample the same two projections per vertex.
-  const sheet=document.createElement('canvas');sheet.width=2091;sheet.height=2048;
-  const ctx=sheet.getContext('2d');
-  ctx.drawImage(front.image,0,0);ctx.drawImage(profiles.image,1151,0);
-  // The shoulder's unit number is on the front plate. Both profile photos
-  // repeat it on the outer panel. Continue the adjacent navy paint across
-  // that panel and add two small maintenance stripes in its place.
-  for(const flip of [false,true]){
-    ctx.save();
-    ctx.translate(1151+(flip?939:0),0);if(flip)ctx.scale(-1,1);
-    const blue=ctx.createLinearGradient(235,339,282,375);
-    blue.addColorStop(0,'#0c1c39');blue.addColorStop(.64,'#162658');blue.addColorStop(1,'#102045');
-    ctx.beginPath();ctx.moveTo(233,337);ctx.lineTo(290,337);ctx.lineTo(286,377);
-    ctx.lineTo(231,377);ctx.closePath();ctx.fillStyle=blue;ctx.fill();
-    ctx.fillStyle='#c0c8d8';ctx.fillRect(242,359,19,2);ctx.fillRect(242,363,13,1);
-    ctx.fillStyle='#ddac53';ctx.fillRect(238,359,2,5);ctx.restore();
-  }
-  const atlas=new T.CanvasTexture(sheet);
-  atlas.colorSpace=T.SRGBColorSpace;if(gl)atlas.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  rig=buildSuit(atlas);
-  // Narrow the suit front-to-back without reducing its shoulder span.
-  // Keep some extra room for the helmet and its protruding visor.
-  rig.base.scale.z=.735;
-  rig.head.scale.z=1.12;
+  rig=buildSuit();
+  scene.add(rig.base);
   prepareContacts();
   if(!gl){
-    const {softwareRenderer}=await import('./software.js?v=7');
-    renderer=softwareRenderer(canvas,atlas,rig)
+    const {softwareRenderer}=await import('./software.js?v=8');
+    renderer=softwareRenderer(canvas,rig)
   }
-  const light=new T.DirectionalLight(0xfff7ee,2.6);light.position.set(4,6,4);
-  scene.add(rig.base,light,new T.HemisphereLight(0xe7edff,0xe09725,1.15));
   resize();frame();controls();window.onresize=()=>{resize();frame()};
+  pose();
+  if(gl)bake(rig);
   status.hidden=true;
   animate(performance.now());
   document.onvisibilitychange=()=>{

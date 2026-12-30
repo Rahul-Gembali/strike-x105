@@ -1,190 +1,157 @@
-// Dimensions use the 1151 x 2048 livery atlas as the front elevation.
-// +Z points out of the screen. All assembly pivots are given in rest coordinates.
-import {buildContinuous} from './continuous.js?v=7';
-import * as T from './three.js';
-const ink=0x18191f, steel=0x53535c, pearl=0xd3cfc9, navy=0x103395,
-      red=0xaa1d16, gold=0xe9a633;
-export function buildSuit(atlas) {
-  const rig={}, batches=new Map();
-  const vec=([x,y,z])=>new T.Vector3(x,-y,z);
-  function hinge(parent,name,x,y,z){
-    const g=rig[name]=new T.Group();
-    g.name=name; g.origin=vec([x,y,z]); g.position.copy(g.origin);
-    if(parent){g.position.sub(parent.origin);parent.add(g)}
-    batches.set(g,{pos:[],uv:[],uvSide:[],blend:[],paint:[]}); return g;
-  }
-  // Front faces sample the baked paint and wear. Return faces have their own
-  // metal finish. Lighting is in view space to keep the softboxes stationary.
-  const paint=new T.ShaderMaterial({
-    uniforms:{atlas:{value:atlas}, gaze:{value:new T.Vector2()}},side:T.DoubleSide,
-    vertexShader:`
-      attribute vec3 paint; attribute vec2 uvSide; attribute float blend;
-      varying vec2 st,sideSt; varying float weight;
-      varying vec3 base,n,local;
-      void main(){
-        local=position; st=uv; sideSt=uvSide; 
-        // Depth along this section is the seam coordinate. Move the join
-        // off the visible faces at the two ends of the turntable.
-        float side=abs(normalize(modelViewMatrix[0].xyz).z);
-        float front=abs(normalize(modelViewMatrix[2].xyz).z);
-        float cut=.52*front*front-.055*side*side;
-        weight=(blend-cut)/.115+.50; base=paint; n=normalMatrix*normal;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader:`
-      uniform sampler2D atlas; uniform vec2 gaze;
-      varying vec2 st,sideSt; varying float weight;
-      varying vec3 base,n,local;
-      void main(){
-        vec3 N=normalize(n); if(N.z<0.)N=-N;
-        vec3 key=normalize(vec3(.55,.75,.58));
-        float d=max(0.,dot(N,key));
-        float rim=pow(1.-clamp(N.z,0.,1.),3.);
-        float soft=pow(max(dot(N,normalize(vec3(.32,.43,1.))),0.),35.);
-        float strip=smoothstep(.94,.999,dot(N,normalize(vec3(-.52,.12,1.))));
-        vec3 c;
-        if(st.x>=0.){
-          c=texture2D(atlas,st).rgb;
-          vec3 flank=texture2D(atlas,sideSt).rgb;
-          // Discard the studio yellow where a reference projects past its edge.
-          if(flank.r>.85 && flank.g>.32 && flank.b<.035 && (base.b>.02||base.r<.63)) flank=c;
-          if(c.r>.85 && c.g>.32 && c.b<.035 && (base.b>.02||base.r<.63)) c=flank;
-          float blendWeight=smoothstep(0.,1.,weight);
-          c=mix(c,flank,blendWeight);
-          // Suppress the yellow studio sweep at the edge of a UV island.
-          if(c.r>.91 && c.g>.37 && c.b<.013 && (base.b>.02 || base.r<.63)) c=base*.62;
-          
-          vec2 px=vec2(st.x,1.-st.y)*vec2(2091.,2048.);
-          float lensX=abs(px.x-570.);
-          float lensY=abs(px.y-321.5+.29*(lensX-27.));
-          if(lensX>9. && lensX<49. && lensY<8. && px.y<338. && c.r>c.g*1.05 && blendWeight<.85){
-            float eyeMask=(1.-smoothstep(4.,8.,lensY))*(1.-blendWeight);
-            vec2 p=vec2((px.x-570.-sign(px.x-570.)*27.)/15.,(px.y-321.5+.29*(lensX-27.))/5.5);
-            float hot=1.-smoothstep(.18,.85,length((p-vec2(gaze.x*.54,-gaze.y*.38))*vec2(1.5,1.)));
-            c=mix(c,vec3(.54,.006,.004)+vec3(.55,1.3,1.65)*hot,eyeMask);
-          }
-          c*=.93+.19*d;
-          c+=vec3(.035,.04,.055)*soft+vec3(.04,.06,.084)*strip;
-        }else{
-          
-          // Edge wear, fine stipple and recessed seams on exposed side panels.
-          vec2 metalUV=fract(vec2(local.z+.24*local.x,local.y)*vec2(.007,.006));
-          vec3 wear=texture2D(atlas,vec2(.1805,.48)+metalUV*vec2(.023,.052)).rgb;
-          float fleck=fract(sin(dot(floor(local*1.5),vec3(21.59,45.71,17.4)))*493.45);
-          float panel=abs(fract((local.z+.15*local.y)/46.)-.5);
-          float seam=smoothstep(.002,.025,panel);
-          c=base*(.25+.67*d+.14*N.y)*(.64+.72*wear.r+.08*fleck);
-          c+=vec3(.16)*soft+vec3(.09)*strip;
-          c*=.45+.55*seam;
-          c+=vec3(.048)*smoothstep(.012,.02,panel)*(1.-smoothstep(.02,.04,panel));
-          c+=vec3(.08,.036,.003)*max(-N.y,0.);
-        }
-        c+=vec3(.031,.023,.012)*rim;
-        gl_FragColor=vec4(c,1.);
-        #include <colorspace_fragment>
-      }`
-  });
-  const colors=new Map();
-  function face(g,a,b,c,color,texture=true){
-    if(!colors.has(color))colors.set(color,new T.Color(color));
-    const rgb=colors.get(color),p=g.origin,buf=batches.get(g);
-    if(![...a,...b,...c].every(Number.isFinite)) throw Error(g.name+" "+JSON.stringify([a,b,c]))
-    for(const [x,y,z,u=x,v=y,us=u,vs=v,bw=0] of [a,b,c]){
-      buf.pos.push(x-p.x,-y-p.y,z-p.z);
-      buf.uv.push(texture?u/2091:-1,1-v/2048);
-      buf.uvSide.push(texture?us/2091:-1,1-vs/2048);
-      buf.blend.push(texture?bw:0);
-      buf.paint.push(rgb.r,rgb.g,rgb.b);
-    }
-  }
-  function quad(g,a,b,c,d,col,tex){
-    face(g,a,b,c,col,tex);face(g,a,c,d,col,tex)
-  }
-  // A plate is a closed faceted solid with a tapered return and an inset back.
-  function plate(g,col,z,depth,points,bevel=2,tex=true){
-    const loop=[];
-    for(let i=0;i<points.length;i+=2){
-      const x=points[i],y=points[i+1];
-      loop.push([x,y,typeof z==='function'?z(x,y):z])
-    }
-    const center=loop.reduce((a,v)=>[a[0]+v[0]/loop.length,a[1]+v[1]/loop.length],[0,0]);
-    const ring=(size,drop)=>loop.map(([x,y,h])=>{
-      const scale=size/Math.max(10,Math.hypot(x-center[0],y-center[1]));
-      return [x+(x-center[0])*scale,y+(y-center[1])*scale,h-(typeof drop==='function'?drop(x,y):drop)]
+import {foundry} from './foundry.js?v=8';
+import {limbs} from './limbs.js?v=8';
+import {equipment} from './equipment.js?v=8';
+export const paint={
+  white:0xeeeae4,ivory:0xcac9c9,grey:0x9698a0,blue:0x103bc2,royal:0x244fd1,navy:0x0c2164,
+  scarlet:0xec3026,red:0xbd1916,wine:0x701410,
+  gold:0x1f9ad29,brass:0x1a86616,black:0x10121c,ink:0x120252e,steel:0x149505c,alloy:0x19aa0a8,
+  light:0x2ff1010,lens:0x21482fc,hot:0x2fff1e3
+};
+export function buildSuit(){
+  const f=foundry(),{joint,use,body,panel,flank,axle,line,rig}=f;
+  const {white:W,ivory:I,grey:G,blue:B,royal:C,navy:N,scarlet:R,red:D,wine:M,gold:Y,brass:A,black:K,ink:V,steel:S,alloy:H,light,lens,hot}=paint;
+  const base=joint(null,'base',0,1080,0),p=joint(base,'pelvis',0,923,0),
+    w=joint(p,'waist',0,798,0),t=joint(w,'thorax',0,663,0),h=joint(t,'head',0,391,18);
+  rig.optics=[];
+  use(t);
+  axle(V,[0,364,0],[0,448,0],41,58,18);
+  for(let y=382;y<=414;y+=10)axle(S,[0,y,0],[0,y+4,0],48,49,16);
+  use(h);
+  body(K,[[238,0,0,43,48],[282,0,6,78,78],[353,0,8,73,77],[388,0,1,53,56]],14);
+  body(W,[[208,0,-9,17,21],[214,0,-10,38,43],[231,0,-10,60,67],[251,0,-11,73,77],[278,0,-11,81,85],[300,0,-12,83,87],[309,0,-15,80,78]],28);
+  body(I,[[296,0,-32,77,68],[328,0,-38,81,66],[367,0,-37,79,60],[381,0,-32,65,47]],14);
+  // Crown, forward optical module and the lock at the V-fin root.
+  body(W,[[177,0,47,13,15],[182,0,42,17,28],[207,0,27,21,53],[240,0,20,23,66],[260,0,44,22,44]]);
+  panel(V,(x,y)=>73+(y-181)*.28,12,2,[[-14,191],[13,191],[17,240],[-17,240]]);
+  panel(lens,(x,y)=>77+(y-181)*.28,5,1,[[-10,197],[9,197],[11,232],[-11,232]]);
+  panel(R,123,43,4,[[-19,245],[19,245],[21,280],[0,309],[-21,280]]);
+  panel(M,126,6,2,[[-11,250],[11,250],[7,265],[-7,265]]);
+  // Segmented mask. The nose and jaw stand clear of the recessed optics.
+  for(const s of [-1,1]){
+    use(h,s);
+    const slope=(x,y)=>112-.43*x+.12*(y-308);
+    panel(K,slope,26,3,[[0,304],[61,291],[61,325],[32,345],[0,337]]);
+    panel(M,(x,y)=>slope(x,y)+3,5,1,[[4,317],[48,304],[48,322],[28,334],[5,330]]);
+    panel(light,(x,y)=>slope(x,y)+5,3,1,[[9,320],[44,310],[43,320],[28,328],[9,325]]);
+    panel(W,(x,y)=>slope(x,y)+10,36,3,[[1,279],[46,259],[71,278],[67,301],[8,319],[0,313]]);
+    line(G,[[48,268,96],[51,290,96],[64,300,93]],.9);
+    const jaw=(x,y)=>126-.71*x-.12*Math.abs(y-351);
+    panel(I,jaw,29,3,[[0,332],[27,339],[46,326],[39,365],[18,390],[0,386]]);
+    for(let y=347;y<=368;y+=10)line(K,[[0,y,jaw(0,y)+1],[10,y+4,jaw(10,y+4)+1]],1.65);
+    panel(W,(x,y)=>111-.57*x,27,3,[[45,326],[68,304],[76,321],[68,380],[45,393],[39,381]]);
+    panel(G,85,8,1,[[45,346],[49,341],[50,378],[45,381]]);
+    // Cheek fasteners.
+    for(let y of [348,373])axle(S,[56,y,77],[56,y,82],2.3,2.1,6);
+    // Temple vanes, stepped side receiver, three intake fins.
+    flank(W,78,21,5,[[-80,282],[-40,263],[34,261],[58,292],[22,315],[-69,312]]);
+    flank(V,89,27,3,[[-30,292],[43,291],[39,373],[-28,377]]);
+    flank(W,95,20,4,[[-77,303],[-40,285],[1,288],[9,375],[-31,384],[-76,358]]);
+    flank(I,94,16,3,[[34,285],[56,298],[51,370],[37,380]]);
+    for(let y=303;y<366;y+=19)flank(H,94,11,1,[[3,y],[37,y+1],[37,y+5],[5,y+5]]);
+    flank(I,97,8,2,[[-64,313],[-43,296],[-9,295],[-5,352],[-30,367],[-65,353]]);
+    for(const [z,y] of [[-43,305],[-18,347],[-57,345]])axle(S,[95,y,z],[99,y,z],2,1.6,6);
+    line(D,[[98,330,-51],[98,330,-34]],1);
+    axle(S,[76,276,26],[84,276,26],7,7,10);
+    axle(Y,[84,276,26],[86,276,26],3,3,8);
+    // Tapered aerials have a distinct spine along the upper edge.
+    panel(Y,(x,y)=>107+.17*x,8,1,[[22,266],[56,174],[34,264],[22,285]]);
+    panel(I,(x,y)=>106+.19*x,9,1.5,[[13,269],[44,253],[162,175],[49,275],[15,295]]);
+    panel(W,(x,y)=>110+.19*x,4,.8,[[28,263],[158,177],[50,266]]);
+    panel(Y,(x,y)=>112+.19*x,7,1,[[15,269],[45,251],[48,270],[14,294]]);
+    const lamp=joint(h,'optic'+s,s*27,320,102);
+    use(lamp,s);
+    axle(hot,[27,320,102],[27,320,108],4.9,4.1,10);
+    rig.optics.push((x,y)=>{
+      lamp.position.x=s*27+8*x;lamp.position.y=71+2*y+s*2*x;
+      lamp.position.z=84-s*3.4*x
     });
-    const lip=ring(bevel,bevel*1.45),back=ring(-bevel,depth);
-    const tris=T.ShapeUtils.triangulateShape(loop.map(([x,y])=>new T.Vector2(x,y)),[]);
-    for(const [a,b,c] of tris){
-      face(g,loop[a],loop[b],loop[c],col,tex);
-      face(g,back[c],back[b],back[a],col,false)
-    }
-    loop.forEach((v,i)=>{
-      const j=(i+1)%loop.length;
-      quad(g,v,loop[j],lip[j],lip[i],col,false);
-      quad(g,lip[i],lip[j],back[j],back[i],col,false)
-    })
   }
-  // Cross sections specify y, left, right, front depth and crown height.
-  // Each shell has a central facet, two slopes, two chamfers and a rear casing.
-  function shell(g,col,depth,rows,tex=true){
-    let last;
-    for(const [y,left,right,z,rise=24,thickness=depth] of rows){
-      const w=right-left,r=[0,.11,.31,.69,.89,1,.93,.78,.22,.07].map((u,i)=>
-        [left+w*u,y,z+[ -rise,-rise*.38,0,0,-rise*.38,-rise,-thickness*.78,-thickness,-thickness,-thickness*.78][i]]);
-      if(last){
-        r.forEach((v,i)=>{let j=(i+1)%r.length;
-          quad(g,last[i],last[j],r[j],v,col,tex&&i<5)})
-      }else for(let i=1;i<r.length-1;i++)face(g,r[0],r[i],r[i+1],col,false);
-      last=r
+  use(h);
+  panel(D,132,33,4,[[-11,375],[0,368],[11,375],[12,399],[6,407],[-7,407],[-12,399]]);
+  // Rib cage and dorsal carrier.
+  use(t);
+  body(V,[[402,0,-12,97,69],[431,0,-13,156,94],[536,0,-9,176,109],[600,0,0,155,96],[651,0,0,117,70]]);
+  body(N,[[400,0,-103,82,39],[425,0,-111,136,55],[590,0,-110,131,57],[636,0,-108,94,44]]);
+  panel(S,-175,-22,7,[[-60,429],[60,429],[78,483],[62,582],[31,604],[-31,604],[-78,571],[-78,483]]);
+  for(let y=456;y<=550;y+=17)panel(V,-184,-12,2,[[-42,y],[42,y],[39,y+10],[-39,y+10]]);
+  body(B,[[412,0,76,72,39],[443,0,97,68,52],[484,0,110,61,54],[531,0,116,47,63],[559,0,114,39,52],[604,0,109,36,38]]);
+  panel(D,131,36,3,[[-52,417],[52,417],[45,441],[-45,441]]);
+  panel(C,(x,y)=>155+(y-451)*.34,17,4,[[-56,450],[56,450],[34,532],[-34,532]]);
+  panel(N,178,25,3,[[-36,533],[36,533],[29,563],[-29,563]]);
+  for(const s of [-1,1]){
+    use(t,s);
+    body(B,[[390,128,-1,40,57],[406,124,0,55,92],[456,120,12,73,114],[501,120,20,75,119],[579,115,12,66,112],[610,112,1,62,91],[642,124,-4,43,72]]);
+    const chest=(x,y)=>153-.26*(x-66)+.31*(y-475);
+    panel(C,chest,48,7,[[59,442],[103,417],[168,428],[187,473],[174,514],[62,525],[48,491]]);
+    panel(B,(x,y)=>chest(x,y)+3,12,3,[[63,471],[164,459],[175,506],[65,515]]);
+    panel(R,(x,y)=>chest(x,y)+6,6,1,[[75,500],[101,497],[99,505],[73,509]]);
+    for(const [x,y] of [[75,480],[155,486],[144,439],[65,501]]){
+      const d=chest(x,y);axle(V,[x,y,d],[x,y,d+6],3.3,2.4,6);
     }
-    for(let i=1;i<last.length-1;i++)face(g,last[0],last[i+1],last[i],col,false)
+    for(let i=0;i<3;i++)line(I,[[111,481+i*4,chest(111,481+i*4)+5],[139-6*i,478+i*4,chest(139-6*i,478+i*4)+5]],1);
+    panel(Y,(x,y)=>137-.26*x,38,3,[[47,452],[67,389],[81,401],[62,464]]);
+    // Sloped intake housing with a deep cavity and individually inclined louvers.
+    const z=x=>171-(x-61)*.32;
+    panel(N,z,67,6,[[53,527],[63,517],[151,510],[165,514],[169,573],[157,591],[69,605],[54,598]]);
+    panel(K,x=>z(x)+2,12,3,[[62,528],[154,519],[158,580],[64,595]]);
+    for(const pts of [[[60,525],[157,515],[158,523],[61,534]],[[63,588],[159,574],[158,583],[63,598]],[[58,527],[65,531],[68,593],[61,598]],[[152,518],[160,515],[163,583],[156,579]]])
+      panel(Y,x=>z(x)+17,23,1.8,pts);
+    for(let y=543;y<585;y+=19)
+      panel(A,(x,v)=>z(x)+7+1.7*(v-y+.12*(x-68)),15,1,[[67,y],[154,y-10],[154,y-5],[67,y+5]]);
+    flank(N,184,40,5,[[-74,456],[64,465],[80,548],[43,617],[-53,604],[-90,559]]);
+    for(let y=527;y<589;y+=14)flank(H,188,9,1,[[-42,y],[39,y-3],[32,y+3],[-34,y+7]]);
+    panel(Y,108,42,3,[[142,618],[175,592],[170,620],[144,645]]);
+    panel(N,116,31,3,[[50,594],[123,585],[160,580],[147,620],[116,637],[58,625]]);
+    panel(S,121,14,2,[[68,602],[123,595],[115,617],[66,623]]);
+    // Saber grips and vernier nozzles.
+    axle(V,[139,455,-122],[166,383,-124],33,29);
+    const stick=y=>[166+.277*(385-y),y,-125-.13*(385-y)];
+    axle(I,stick(411),stick(213),20,16,16);
+    for(const y of [224,254,271,344,366])axle(S,stick(y+4),stick(y),18,18);
+    axle(W,stick(223),stick(212),18,15);axle(K,stick(211),stick(210),10);
+    axle(S,[93,522,-129],[100,605,-185],35,43,16);
+    axle(V,[100,605,-185],[102,612,-190],35,34,16);
+    axle(A,[102,612,-190],[103,615,-193],20,18,16);
+    axle(K,[103,615,-193],[104,617,-194],15,14,16);
   }
-  const materials=new Map();
-  function rod(g,col,a,b,r,r2=r){
-    const A=vec(a),B=vec(b),axis=B.clone().sub(A);
-    if(!materials.has(col))materials.set(col,new T.MeshStandardMaterial({color:col,metalness:.45,roughness:.41}));
-    const part=new T.Mesh(new T.CylinderGeometry(r2,r,axis.length(),24),materials.get(col));
-    part.position.addVectors(A,B).multiplyScalar(.5).sub(g.origin);
-    part.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis.normalize());
-    g.add(part)
-  }
-  const root=hinge(null,'base',570,1080,0);
-  const hip=hinge(root,'pelvis',570,923,0);
-  const waist=hinge(hip,'waist',570,798,0);
-  const torso=hinge(waist,'thorax',570,663,0);
-  const head=hinge(torso,'head',570,391,18);
-  buildContinuous(rig,hinge,face,quad,rod,plate);
-  for(const [part,{pos,uv,uvSide,blend,paint:colors}] of batches){
-    const geo=new T.BufferGeometry();
-    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-    geo.setAttribute('uvSide',new T.Float32BufferAttribute(uvSide,2));
-    geo.setAttribute('blend',new T.Float32BufferAttribute(blend,1));
-    geo.setAttribute('paint',new T.Float32BufferAttribute(colors,3));
-    geo.computeVertexNormals();
-    // Weld the shading normals along matching ring vertices. Preserve hard
-    // corners at the cap, fin and mechanical boundary rather than smoothing
-    // unrelated surfaces across a joint.
-    const normals=geo.attributes.normal,source=normals.array.slice();
-    const groups=new Map();
-    for(let i=0;i<pos.length;i+=3){
-      const key=pos.slice(i,i+3).map(n=>Math.round(n*1000)).join(',');
-      let list=groups.get(key);if(!list)groups.set(key,list=[]);list.push(i)
+  use(w);
+  body(V,[[558,0,0,108,80],[645,0,0,122,82],[776,0,0,108,74],[824,0,0,90,67]]);
+  for(let i=0;i<3;i++){
+    const y=607+i*53;
+    body(i===1?D:R,[[y,0,0,108,76],[y+10,0,3,127-i*3,98],[y+46,0,4,120-i*3,93],[y+57,0,0,107,82]]);
+    panel(M,111,29,3,[[-32,y+4],[32,y+4],[28,y+52],[-28,y+52]]);
+    for(const s of [-1,1]){
+      use(w,s);panel(N,115,42,3,[[30,y],[48,y],[43,y+53],[31,y+55]]);
+      flank(M,123-i*3,21,4,[[-41,y+8],[35,y+9],[32,y+45],[-42,y+38]]);
     }
-    for(const list of groups.values())for(const i of list){
-      let x=0,y=0,z=0;
-      for(const j of list){
-        if(source[i]*source[j]+source[i+1]*source[j+1]+source[i+2]*source[j+2]<.65)continue;
-        x+=source[j];y+=source[j+1];z+=source[j+2];
-      }
-      const len=Math.hypot(x,y,z)||1;
-      normals.setXYZ(i/3,x/len,y/len,z/len)
-    }
-    const mesh=new T.Mesh(geo,paint);
-    mesh.name=part.name+' armor';part.add(mesh)
+    use(w)
   }
-  rig.gaze=paint.uniforms.gaze.value;
-  rig.optics=[(x,y)=>rig.gaze.set(x,y)];
-  return rig
+  use(p);
+  body(V,[[742,0,0,122,76],[773,0,0,155,91],[889,0,0,173,90],[957,0,0,151,79],[1007,0,1,51,66]]);
+  body(I,[[751,0,111,33,32],[769,0,114,43,41],[967,0,121,45,40],[992,0,114,32,31]]);
+  panel(D,160,21,4,[[-31,767],[31,767],[26,844],[-25,844]]);
+  panel(Y,165,8,1,[[-22,784],[0,800],[22,784],[3,815],[0,826],[-4,814]]);
+  for(let j=0;j<3;j++)panel(G,164,7,1,[[-17,860+j*8],[17,860+j*8],[16,863+j*8],[-17,863+j*8]]);
+  for(const s of [-1,1]){
+    use(p,s);
+    const z=(x,y)=>148+.18*(y-800)-.36*(x-58);
+    panel(I,z,67,8,[[47,772],[149,759],[185,804],[201,953],[61,1028],[49,1016]]);
+    panel(B,(x,y)=>z(x,y)+6,19,5,[[50,772],[145,763],[164,805],[174,853],[141,872],[132,913],[66,947],[50,928]]);
+    panel(C,(x,y)=>z(x,y)+10,10,4,[[58,775],[142,769],[154,814],[77,842],[56,836]]);
+    panel(A,(x,y)=>z(x,y)+13,9,1,[[66,778],[104,775],[102,787],[66,790]]);
+    panel(W,(x,y)=>z(x,y)+7,13,4,[[59,956],[139,917],[146,881],[176,863],[192,941],[63,1005]]);
+    panel(D,(x,y)=>z(x,y)+10,7,1,[[147,934],[169,923],[170,929],[148,940]]);
+    for(const [x,y] of [[66,806],[137,792],[81,896],[148,844],[78,983],[174,921]]){
+      const d=z(x,y);axle(V,[x,y,d],[x,y,d+(y<816?12:y>908?9:6)],3.3,2.5,6)
+    }
+    const hip=(z,y)=>176+(y-753)*.29-.11*z;
+    flank(I,hip,57,7,[[-78,759],[52,746],[89,792],[91,928],[60,993],[-71,970],[-104,827]]);
+    flank(B,(z,y)=>hip(z,y)+4,15,5,[[-51,776],[37,767],[62,797],[69,899],[21,918],[-57,879]]);
+    flank(N,(z,y)=>hip(z,y)+5,12,3,[[-68,926],[58,946],[49,984],[-57,967]]);
+    panel(N,(x,y)=>-102-.2*(y-769),-52,7,[[5,768],[146,778],[175,956],[32,996],[7,973]]);
+    panel(I,(x,y)=>-107-.2*(y-769),-12,3,[[22,936],[168,910],[172,949],[33,989]]);
+    limbs(f,paint,s);
+  }
+  equipment(f,paint);
+  return f.finish()
 }
-
