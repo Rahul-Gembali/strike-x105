@@ -13,20 +13,22 @@ export function softwareRenderer(canvas,atlas,rig) {
   rig.base.traverse(mesh=>{
     if(!mesh.isMesh)return;
     if(mesh.material.uniforms?.aim){lenses.push(mesh);return}
-    const geo=mesh.geometry,{position,uv,paint}=geo.attributes;
+    const geo=mesh.geometry,{position,uv,paint,uvSide,blend}=geo.attributes;
     const verts=new Float32Array(position.count*3);
     const colors=new Uint8Array(position.count*3);
-    const map=new Float32Array(position.count*2);
+    const map=new Float32Array(position.count*2),sideMap=new Float32Array(position.count*2);
     for(let i=0;i<position.count;i++){
       map[2*i]=paint&&uv.getX(i)>=0?uv.getX(i)*tw:-1;
       map[2*i+1]=(1-uv.getY(i))*th;
+      sideMap[2*i]=paint?uvSide.getX(i)*tw:-1;sideMap[2*i+1]=paint?(1-uvSide.getY(i))*th:0;
       for(let j=0;j<3;j++)
         colors[i*3+j]=byte(paint?paint.array[i*3+j]:mesh.material.color["rgb"[j]])
     }
     const ids=geo.index?.array||Uint32Array.from({length:position.count},(_,i)=>i);
-    batches.push({mesh,verts,colors,map,ids,positions:position.array})
+    batches.push({mesh,verts,colors,map,sideMap,blend:blend?.array,ids,positions:position.array})
   });
-  function triangle(v,colors,uv,i,j,k){
+  const bg=(r,g,b)=>r>244&&g>155&&b<36;
+  function triangle(v,colors,uv,sideMap,blend,i,j,k){
     const ax=v[3*i],ay=v[3*i+1],az=v[3*i+2],bx=v[3*j],by=v[3*j+1],cx=v[3*k],cy=v[3*k+1];
     const x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),x1=Math.min(width-1,Math.floor(Math.max(ax,bx,cx)));
     const y0=Math.max(0,Math.ceil(Math.min(ay,by,cy))),y1=Math.min(height-1,Math.floor(Math.max(ay,by,cy)));
@@ -38,6 +40,8 @@ export function softwareRenderer(canvas,atlas,rig) {
     const nx=-(fu*dz+fv*ez),ny=gu*dz+gv*ez;
     const light=(.55*nx+.75*ny+.58)/Math.sqrt(1+nx*nx+ny*ny);
     const u0=uv[2*i],v0=uv[2*i+1],du=uv[2*j]-u0,dv=uv[2*j+1]-v0,eu=uv[2*k]-u0,ev=uv[2*k+1]-v0;
+    const su=sideMap[2*i],sv=sideMap[2*i+1],sdu=sideMap[2*j]-su,sdv=sideMap[2*j+1]-sv,seu=sideMap[2*k]-su,sev=sideMap[2*k+1]-sv;
+    const bw=blend?.[i]||0,db=(blend?.[j]||0)-bw,eb=(blend?.[k]||0)-bw;
     let gain=u0<0?.52+.43*Math.max(light,0):.965+.082*Math.max(light,0);
     const r=colors[3*i],g=colors[3*i+1],b=colors[3*i+2];
     for(let y=y0;y<=y1;y++){
@@ -53,8 +57,23 @@ export function softwareRenderer(canvas,atlas,rig) {
           const tx=u0+du*u+eu*v,ty=v0+dv*u+ev*v;
           const q=((ty|0)*tw+(tx|0))*4;
           red=tex[q];green=tex[q+1];blue=tex[q+2];
-          if(red>244&&green>161&&blue<30&&(b>40||r<207)){
-            red=.76*r;green=.76*g;blue=.76*b
+          const sq=(((sv+sdv*u+sev*v)|0)*tw+((su+sdu*u+seu*v)|0))*4;
+          let sr=tex[sq],sg=tex[sq+1],sb=tex[sq+2];
+          if(bg(sr,sg,sb)){sr=red;sg=green;sb=blue}
+          if(bg(red,green,blue)){red=sr;green=sg;blue=sb}
+          const a=Math.max(0,Math.min(1,(bw+db*u+eb*v-.05)/.9));
+          const mix=a*a*(3-2*a);
+          red+=(sr-red)*mix;green+=(sg-green)*mix;blue+=(sb-blue)*mix;
+          if(bg(red,green,blue)&&(b>40||r<207)){red=.76*r;green=.76*g;blue=.76*b}
+          const lx=Math.abs(tx-570),ly=Math.abs(ty-321.5+.29*(lx-27));
+          if(lx>9&&lx<49&&ly<8&&red>green*1.05&&mix<.85){
+            const mask=Math.max(0,Math.min(1,(8-ly)/4))*(1-mix);
+            const dx=((tx-570-Math.sign(tx-570)*27)/15-rig.gaze.x*.54)*1.5;
+            const dy=(ty-321.5+.29*(lx-27))/5.5+rig.gaze.y*.38;
+            const hot=Math.max(0,Math.min(1,(.85-Math.hypot(dx,dy))/.67));
+            red+=(Math.min(255,210+80*hot)-red)*mask;
+            green+=(Math.min(255,10+245*hot)-green)*mask;
+            blue+=(Math.min(255,8+245*hot)-blue)*mask
           }
         }
         pixels[p]=red*gain;pixels[p+1]=green*gain;pixels[p+2]=blue*gain;pixels[p+3]=255
@@ -66,7 +85,7 @@ export function softwareRenderer(canvas,atlas,rig) {
     scale=width/(cam.right-cam.left);
     const offsetX=width*.5-cam.position.x*scale,offsetY=height*.5+cam.position.y*scale;
     depth.fill(-Infinity);pixels.fill(0);
-    for(const {mesh,verts,colors,map,ids,positions} of batches){
+    for(const {mesh,verts,colors,map,sideMap,blend,ids,positions} of batches){
       if(!mesh.parent.visible || !mesh.visible)continue;
       const m=mesh.matrixWorld.elements;
       for(let t=0;t<positions.length;t+=3){
@@ -75,7 +94,7 @@ export function softwareRenderer(canvas,atlas,rig) {
         verts[t+1]=offsetY-scale*(m[1]*x+m[5]*y+m[9]*z+m[13]);
         verts[t+2]=scale*(m[2]*x+m[6]*y+m[10]*z+m[14])
       }
-      for(let j=0;j<ids.length;j+=3)triangle(verts,colors,map,ids[j],ids[j+1],ids[j+2])
+      for(let j=0;j<ids.length;j+=3)triangle(verts,colors,map,sideMap,blend,ids[j],ids[j+1],ids[j+2])
     }
     ctx.putImageData(image,0,0);
     for(const lens of lenses){

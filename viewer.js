@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import {buildSuit} from './armor.js?v=4';
+import {buildSuit} from './armor.js?v=6';
 
 const el=id=>document.getElementById(id);
 const canvas=el('scene'),scale=el('scale'),status=el('status');
@@ -274,7 +274,7 @@ async function init(){
   rig.head.scale.z=1.12;
   prepareContacts();
   if(!gl){
-    const {softwareRenderer}=await import('./software.js?v=4');
+    const {softwareRenderer}=await import('./software.js?v=6');
     renderer=softwareRenderer(canvas,atlas,rig)
   }
   const light=new T.DirectionalLight(0xfff7ee,2.6);light.position.set(4,6,4);

@@ -18,10 +18,10 @@ Move the cursor or drag one finger to aim. The eyes respond first. The helmet, c
 
 ## How it works
 
-The supplied front image and two AI-generated profiles guide a jointed Three.js reconstruction. The two profiles are estimates of hidden detail. A single texture atlas wraps around the modeled geometry through the entire 180° viewing arc. The body uses a 0.735 front-to-back scale to keep the side profile slimmer while preserving the front shoulder span. Some seams and overlaps are visible at oblique angles. There is no rear view.
+The supplied front image and two AI-generated profiles guide a jointed Three.js reconstruction. The two profiles are estimates of hidden detail. Each major armor assembly is a single closed contoured shell. The front and profile textures blend across shared surfaces throughout the 180° viewing arc. The helmet’s emissive eye tracking is evaluated on the shell itself. The body uses a 0.735 front-to-back scale to keep the side profile slimmer while preserving the front shoulder span. The unseen details are approximate and some texture transitions may still be visible at oblique angles. There is no rear view.
 
 - **armor.js** builds the articulated mesh and the eye and armor shaders. Front elevation coordinates correspond to pixels on the 1151 × 2048 atlas.
-- **profiles.js** builds contoured side armor, inner leg plates, bearings and weapon rails. The generated profiles occupy the second section of the texture atlas.
+- **continuous.js** builds the closed lofted armor shells, integrated front/side UVs, and separate mechanical joints and equipment. The generated profiles occupy the second section of the texture atlas.
 - **viewer.js** owns the camera, pointer input, touch gestures, animation and resize handling.
 - **three.js** is a local bundle of Three.js r180. The page also bundles Anton and IBM Plex Mono with their license notices.
 
