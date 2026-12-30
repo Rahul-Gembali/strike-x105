@@ -1,6 +1,6 @@
 // Dimensions use the 1151 x 2048 livery atlas as the front elevation.
 // +Z points out of the screen. All assembly pivots are given in rest coordinates.
-import {buildContinuous} from './continuous.js?v=6';
+import {buildContinuous} from './continuous.js?v=7';
 import * as T from './three.js';
 const ink=0x18191f, steel=0x53535c, pearl=0xd3cfc9, navy=0x103395,
       red=0xaa1d16, gold=0xe9a633;
@@ -22,7 +22,13 @@ export function buildSuit(atlas) {
       varying vec2 st,sideSt; varying float weight;
       varying vec3 base,n,local;
       void main(){
-        local=position; st=uv; sideSt=uvSide; weight=blend; base=paint; n=normalMatrix*normal;
+        local=position; st=uv; sideSt=uvSide; 
+        // Depth along this section is the seam coordinate. Move the join
+        // off the visible faces at the two ends of the turntable.
+        float side=abs(normalize(modelViewMatrix[0].xyz).z);
+        float front=abs(normalize(modelViewMatrix[2].xyz).z);
+        float cut=.52*front*front-.055*side*side;
+        weight=(blend-cut)/.115+.50; base=paint; n=normalMatrix*normal;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`
@@ -43,7 +49,7 @@ export function buildSuit(atlas) {
           // Discard the studio yellow where a reference projects past its edge.
           if(flank.r>.85 && flank.g>.32 && flank.b<.035 && (base.b>.02||base.r<.63)) flank=c;
           if(c.r>.85 && c.g>.32 && c.b<.035 && (base.b>.02||base.r<.63)) c=flank;
-          float blendWeight=smoothstep(.05,.95,weight);
+          float blendWeight=smoothstep(0.,1.,weight);
           c=mix(c,flank,blendWeight);
           // Suppress the yellow studio sweep at the edge of a UV island.
           if(c.r>.91 && c.g>.37 && c.b<.013 && (base.b>.02 || base.r<.63)) c=base*.62;

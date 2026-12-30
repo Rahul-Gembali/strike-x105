@@ -28,7 +28,7 @@ export function softwareRenderer(canvas,atlas,rig) {
     batches.push({mesh,verts,colors,map,sideMap,blend:blend?.array,ids,positions:position.array})
   });
   const bg=(r,g,b)=>r>244&&g>155&&b<36;
-  function triangle(v,colors,uv,sideMap,blend,i,j,k){
+  function triangle(v,colors,uv,sideMap,blend,i,j,k,cut){
     const ax=v[3*i],ay=v[3*i+1],az=v[3*i+2],bx=v[3*j],by=v[3*j+1],cx=v[3*k],cy=v[3*k+1];
     const x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),x1=Math.min(width-1,Math.floor(Math.max(ax,bx,cx)));
     const y0=Math.max(0,Math.ceil(Math.min(ay,by,cy))),y1=Math.min(height-1,Math.floor(Math.max(ay,by,cy)));
@@ -61,7 +61,7 @@ export function softwareRenderer(canvas,atlas,rig) {
           let sr=tex[sq],sg=tex[sq+1],sb=tex[sq+2];
           if(bg(sr,sg,sb)){sr=red;sg=green;sb=blue}
           if(bg(red,green,blue)){red=sr;green=sg;blue=sb}
-          const a=Math.max(0,Math.min(1,(bw+db*u+eb*v-.05)/.9));
+          const a=Math.max(0,Math.min(1,(bw+db*u+eb*v-cut)/.115+.5));
           const mix=a*a*(3-2*a);
           red+=(sr-red)*mix;green+=(sg-green)*mix;blue+=(sb-blue)*mix;
           if(bg(red,green,blue)&&(b>40||r<207)){red=.76*r;green=.76*g;blue=.76*b}
@@ -88,13 +88,16 @@ export function softwareRenderer(canvas,atlas,rig) {
     for(const {mesh,verts,colors,map,sideMap,blend,ids,positions} of batches){
       if(!mesh.parent.visible || !mesh.visible)continue;
       const m=mesh.matrixWorld.elements;
+      const side=m[2]/Math.hypot(m[0],m[1],m[2]);
+      const front=m[10]/Math.hypot(m[8],m[9],m[10]);
+      const cut=.52*front*front-.055*side*side;
       for(let t=0;t<positions.length;t+=3){
         const x=positions[t],y=positions[t+1],z=positions[t+2];
         verts[t]=offsetX+scale*(m[0]*x+m[4]*y+m[8]*z+m[12]);
         verts[t+1]=offsetY-scale*(m[1]*x+m[5]*y+m[9]*z+m[13]);
         verts[t+2]=scale*(m[2]*x+m[6]*y+m[10]*z+m[14])
       }
-      for(let j=0;j<ids.length;j+=3)triangle(verts,colors,map,sideMap,blend,ids[j],ids[j+1],ids[j+2])
+      for(let j=0;j<ids.length;j+=3)triangle(verts,colors,map,sideMap,blend,ids[j],ids[j+1],ids[j+2],cut)
     }
     ctx.putImageData(image,0,0);
     for(const lens of lenses){

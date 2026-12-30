@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import {buildSuit} from './armor.js?v=6';
+import {buildSuit} from './armor.js?v=7';
 
 const el=id=>document.getElementById(id);
 const canvas=el('scene'),scale=el('scale'),status=el('status');
@@ -126,7 +126,7 @@ function resize(){
 }
 function frame(){
   const narrow=w<=h||(w<=700&&h>540),wide=w/h>1.3;
-  const full=Math.max(narrow?1880*h/(2*aimHeight):1850/.89, (narrow?1390:wide?1580:1460)*h/w);
+  const full=Math.max(narrow?1880*h/(2*aimHeight):1850/.89, (narrow?1430:wide?1580:1460)*h/w);
   const torso=Math.max(963,Math.min(1370,1050*h/w));
   const helmet=Math.max(492,479*h/w);
   const a=zoom<=1?full:torso,b=zoom<=1?torso:helmet,t=zoom<=1?zoom:zoom-1;
@@ -201,7 +201,7 @@ function stance(s,lateral,forward,y,reach){
 function pose(){
   const {base,pelvis,waist,thorax,head,shield,rifle}=rig;
   const profile=Math.abs(sin(angle));
-  base.rotation.set(.076*profile,angle,0,'XYZ');
+  base.rotation.set(.018*profile,angle,0,'XYZ');
   const breath=sin(elapsed*1.45),lift=sin(elapsed*1.45-.5);
   // One filtered body input drives all load-bearing joints. Taper any
   // further turn away from the camera at the ends of the profile arc.
@@ -217,19 +217,20 @@ function pose(){
   waist.rotation.set(-y*.06+forward*.045,x*.125,-lateral*.05,'YXZ');
   thorax.rotation.set(-y*.079+breath*.008,x*.166,-x*.053,'YXZ');
   thorax.position.y=135+breath*4+9*y;
-  head.position.z=37;
+  head.position.set(0,280,32);
   head.rotation.set(-y*.119+breath*.007,x*.163,x*.021,'YXZ');
   rig.optics.forEach(fn=>fn(eyes.x,eyes.y,1.1+.1*breath,angle+.62*x));
   for(const s of [-1,1]){
     const side=s*x,shoulder=rig['arm'+s],elbow=rig['elbow'+s];
     stance(s,lateral,forward,y,reach);
-    shoulder.position.set(s*(218+9*x*x),163-17*side+9*y,-side*21-67);
+    shoulder.position.set(s*(218+9*x*x),163-17*side+9*y,-side*21-52);
     shoulder.rotation.set(.095*side-.12*y,-.145*x,
       .128*x+s*(.07*y+.035*x*x+.012*lift)-s*.103*Math.max(0,side),'YXZ');
-    elbow.rotation.set(-.135*y-.072*side,-.05*x,.07*x-s*.05*y,'YXZ');
+    elbow.rotation.set(-.135*y-.072*side-.125*profile*profile,-.05*x,.07*x-s*.05*y,'YXZ');
   }
-  shield.rotation.set(.08*gy,-.165*gx+.44,-.108*gx+.075*Math.max(0,gx)-.035*gy-.094*gx*gy);
-  rifle.rotation.set(-.065*gy,-.085*gx-.4,-.12*gx+.13*Math.min(0,gx)+.033*gy-.167*gx*gy);
+  shield.position.x=79;
+  shield.rotation.set(.08*gy-.10*profile,-.165*gx+.21,-.108*gx+.075*Math.max(0,gx)-.035*gy-.094*gx*gy);
+  rifle.rotation.set(-.065*gy-.36*profile,-.085*gx-.21,-.12*gx+.13*Math.min(0,gx)+.033*gy-.167*gx*gy);
   const close=T.MathUtils.smoothstep(zoom,.72,2);
   const sideView=sin(angle);
   cam.position.x=homeX+close*(183*x*Math.cos(angle)+sideView*(65-38*x*x-47*y+90*forward));
@@ -261,10 +262,23 @@ async function init(){
   scene=new T.Scene();cam=new T.OrthographicCamera(-1,1,1,-1,1,7000);
   const loader=new T.TextureLoader();
   const [front,profiles]=await Promise.all(['livery.webp','profiles.webp'].map(f=>loader.loadAsync('./'+f)));
-  // Shared UV space for both renderers. No camera-dependent texture swaps.
+  // Both renderers sample the same two projections per vertex.
   const sheet=document.createElement('canvas');sheet.width=2091;sheet.height=2048;
   const ctx=sheet.getContext('2d');
   ctx.drawImage(front.image,0,0);ctx.drawImage(profiles.image,1151,0);
+  // The shoulder's unit number is on the front plate. Both profile photos
+  // repeat it on the outer panel. Continue the adjacent navy paint across
+  // that panel and add two small maintenance stripes in its place.
+  for(const flip of [false,true]){
+    ctx.save();
+    ctx.translate(1151+(flip?939:0),0);if(flip)ctx.scale(-1,1);
+    const blue=ctx.createLinearGradient(235,339,282,375);
+    blue.addColorStop(0,'#0c1c39');blue.addColorStop(.64,'#162658');blue.addColorStop(1,'#102045');
+    ctx.beginPath();ctx.moveTo(233,337);ctx.lineTo(290,337);ctx.lineTo(286,377);
+    ctx.lineTo(231,377);ctx.closePath();ctx.fillStyle=blue;ctx.fill();
+    ctx.fillStyle='#c0c8d8';ctx.fillRect(242,359,19,2);ctx.fillRect(242,363,13,1);
+    ctx.fillStyle='#ddac53';ctx.fillRect(238,359,2,5);ctx.restore();
+  }
   const atlas=new T.CanvasTexture(sheet);
   atlas.colorSpace=T.SRGBColorSpace;if(gl)atlas.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   rig=buildSuit(atlas);
@@ -274,7 +288,7 @@ async function init(){
   rig.head.scale.z=1.12;
   prepareContacts();
   if(!gl){
-    const {softwareRenderer}=await import('./software.js?v=6');
+    const {softwareRenderer}=await import('./software.js?v=7');
     renderer=softwareRenderer(canvas,atlas,rig)
   }
   const light=new T.DirectionalLight(0xfff7ee,2.6);light.position.set(4,6,4);
