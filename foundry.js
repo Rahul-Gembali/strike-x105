@@ -96,91 +96,88 @@ export function foundry(){
         }
         float visibility=clamp(1.-blocked*(quick>.5?.51:.278),.13,1.);
         vec3 V=normalize(eyePosition);
-        float bare=step(.5,kind)*(1.-step(1.5,kind));
-        float blue=step(coat.r*1.6,coat.b)*step(.05,coat.b);
-        float red=step(coat.g*1.6,coat.r)*step(.08,coat.r);
-        float neutral=1.-max(blue,red);
-        float brightness=max(coat.r,max(coat.g,coat.b));
+        float metal=(1.-clay)*step(.5,kind)*(1.-step(1.5,kind));
+        float blue=step(coat.r*1.7,coat.b)*step(.08,coat.b);
         float seam=min(min(edges.x,edges.y),edges.z);
-        float aa=clamp(fwidth(seam),.2,2.);
-        float scored=1.-smoothstep(.18,.56+aa*.46,seam);
-        float lip=smoothstep(.35,1.06,seam)*(1.-smoothstep(1.42,2.65,seam));
-        // Fine machining marks, cast grain and chipped coating are in part space.
+        float aa=clamp(fwidth(seam),.25,2.);
+        float scored=1.-smoothstep(.17,.68+aa*.45,seam);
+        float lip=smoothstep(.26,.96,seam)*(1.-smoothstep(1.24,2.25,seam));
+        // World-scale enamel imperfections and worn edges, attached to the casting.
         float grain=hash(floor(p*1.5));
-        float variation=quick>.5?.5:noise3(p*.045);
-        float fleck=quick>.5?(.48+.045*grain):noise3(p*.64);
-        vec3 brushed=p*vec3(.78,.038,.78);
-        float striation=quick>.5?.5:noise3(brushed);
-        float scuff=smoothstep(.69,.85,striation)*smoothstep(.31,.65,variation);
-        float chip=smoothstep(.55,.78,fleck+.30*(variation-.5))
-                    *(1.-smoothstep(.6,3.5,seam));
-        float wear=(1.-clay)*(1.-bare)*max(chip*.84,scuff*.12);
-        float grime=(1.-clay)*(1.-visibility)*(.14+.38*variation);
+        float variation=quick>.5?.5:noise3(p*.062);
+        float fleck=quick>.5?(.48+.04*grain):noise3(p*.54);
+        float wear=(1.-clay)*(1.-metal)*smoothstep(.58,.79,fleck+.25*(variation-.5))
+          *(1.-smoothstep(.74,2.8,seam));
+        float grime=(1.-clay)*(1.-visibility)*(.12+.38*variation);
         vec3 c=mix(coat,vec3(.58,.57,.55),clay);
-        c*=.88+.18*variation;
-        c=mix(c,vec3(.48,.47,.45),wear);
+        c*=.94+.12*variation;
+        c=mix(c,vec3(.25,.24,.21),wear);
         c*=1.-grime;
-        // PBR-inspired layered metal finish. Even the pigmented plates have
-        // a reflective conductive substrate underneath the thin enamel.
-        float metal=(1.-clay)*mix(mix(.69,.81,neutral),1.,bare);
-        metal=mix(metal,1.-clay,wear);
-        float rough=clamp(mix(.28-.055*max(blue,red),.245,bare)
-          +.043*(variation-.5)+.017*(striation-.5)+.24*grime+clay*.26,.17,.64);
-        // Local derivative of the panel edge creates a rounded, reflective
-        // chamfer, with a smooth micrograin at normal viewing distances.
+        // Micro-normal variation and a rolled lip around the planar armor.
         vec3 dx=dFdx(eyePosition),dy=dFdy(eyePosition);
         vec3 slope=normalize(dx*dFdx(seam)+dy*dFdy(seam)+vec3(.00001));
-        float edgeRoll=1.-smoothstep(.14,2.7,seam);
-        N=normalize(N+slope*edgeRoll*.32+vec3(fleck-.5,striation-.5,grain-.5)*.013);
+        N=normalize(N+slope*(1.-smoothstep(.0,1.95,seam))*.24+vec3(fleck-.5,grain-.5,0.)*.026);
         vec3 R=reflect(-V,N);
-        float nv=clamp(dot(N,V),.005,1.);
+        float nv=clamp(dot(N,V),0.,1.);
         vec3 L=normalize(vec3(12.,21.,13.));
         float nl=max(dot(N,L),0.);
         float key=softShadow(nl);
         float fill=max(0.,dot(N,normalize(vec3(-.85,.23,.54))));
         float bounce=max(0.,-N.y);
         float edgeLight=pow(max(0.,dot(N,normalize(vec3(-.63,.48,-.59)))),2.);
-        vec3 diffuse=vec3(.065,.067,.075)+nl*key*vec3(1.52,1.45,1.32)
-                    +fill*vec3(.31,.34,.40)+edgeLight*vec3(.83,.91,1.0)
-                    +bounce*vec3(.51,.28,.081);
-        // A bright rectangular key, narrow silver strips, a darker studio
-        // ceiling and amber ground make the reflection change as parts turn.
-        float blur=.27*rough;
-        float soft=card(R,normalize(vec3(.42,.48,.77)),vec2(.45,.33),blur);
-        float strip=card(R,normalize(vec3(-.75,.27,.60)),vec2(.13,.68),blur*.75);
-        float top=card(R,normalize(vec3(-.16,.97,-.12)),vec2(.83,.19),blur);
-        float rear=card(R,normalize(vec3(.48,.48,-.73)),vec2(.33,.55),blur);
-        float bar=card(R,normalize(vec3(.85,.12,.51)),vec2(.075,.58),blur*.7);
-        float ceiling=smoothstep(-.12,.84,R.y);
-        float horizon=exp(-pow(R.y*3.3+.29,2.));
-        vec3 env=vec3(.105,.12,.145)+vec3(.32,.35,.39)*ceiling
-          +vec3(.16,.17,.18)*horizon
-          +vec3(3.35,3.21,3.03)*soft
-          +vec3(2.65,2.85,3.18)*strip+vec3(2.8,2.91,3.1)*top
-          +vec3(2.1,2.25,2.42)*rear+vec3(3.4,3.42,3.5)*bar
-          +smoothstep(.15,1.,-R.y)*vec3(1.15,.67,.16);
-        // GGX microfacet highlights and Schlick Fresnel.
+        vec3 diffuse=vec3(.058,.062,.087)+nl*key*vec3(1.47,1.42,1.36)
+                    +fill*vec3(.243,.26,.33)+edgeLight*vec3(.76,.82,.94)
+                    +bounce*vec3(.56,.289,.065);
+        float rough=clamp(.32-.082*blue-.09*metal+.087*(variation-.5)+.06*(grain-.5)+clay*.26+grime,.16,.7);
+        // Cook-Torrance specular lobe with GGX distribution and Schlick Fresnel.
         vec3 H=normalize(V+L);
         float a2=rough*rough; a2*=a2;
         float nh=max(dot(N,H),0.);
         float D=a2/(3.14159*pow(nh*nh*(a2-1.)+1.,2.));
         float k=(rough+1.)*(rough+1.)/8.;
         float G=nl/(nl*(1.-k)+k)/(nv*(1.-k)+k);
-        vec3 f0=mix(vec3(.04),clamp(c+mix(.012,.032,neutral),.026,.86),metal*.94);
+        vec3 f0=mix(vec3(.047),clamp(c+.045,.07,.92),metal*.93);
         vec3 F=f0+(1.-f0)*pow(1.-clamp(dot(V,H),0.,1.),5.);
-        vec3 direct=min(F*D*G*key*.38,vec3(2.1));
+        vec3 direct=F*D*G*key*.56;
+        float blur=.34*rough;
+        float soft=card(R,normalize(vec3(.55,.63,.66)),vec2(.51,.24),blur);
+        float strip=card(R,normalize(vec3(-.84,.21,.46)),vec2(.115,.58),blur*.77);
+        float top=card(R,normalize(vec3(-.14,.97,-.1)),vec2(.82,.23),blur);
         float rim=pow(1.-nv,4.);
-        vec3 fresnel=f0+(1.-f0)*rim*.78;
-        vec3 reflection=env*fresnel*(1.-rough*.64);
-        // A thin, neutral clear coat leaves bright reflections on the colored
-        // shell without washing out the pigment. Darker oxide at crevices.
-        vec3 clearcoat=env*(.024+.12*rim)*(1.-bare)*(.52+.48*brightness)*(1.-clay);
-        vec3 result=(c*diffuse*(1.-.73*metal)+direct+reflection+clearcoat)*visibility;
-        result*=1.-scored*(.78-.18*clay);
-        float edgeMetal=lip*(.12+.36*wear)*(1.-clay)*(.35+.65*max(nl,soft));
-        result+=vec3(.86,.88,.9)*edgeMetal*visibility;
-        result*=.992+.016*grain+.021*(striation-.5);
-        result+=vec3(.10,.082,.053)*rim*visibility;
+        vec3 env=(vec3(.062,.069,.095)+vec3(3.8,3.67,3.54)*soft*key
+                 +vec3(1.94,2.13,2.6)*strip+vec3(2.9)*top
+                 +smoothstep(.34,1.,-R.y)*vec3(1.21,.56,.045));
+        vec3 fresnel=f0+(1.-f0)*rim*.56;
+        vec3 reflection=env*fresnel*(1.-rough*.92);
+        vec3 result=(c*diffuse*(1.-.59*metal)+direct+reflection)*visibility;
+        result*=1.-scored*(.68-.18*clay);
+        result+=lip*(.035+.22*wear)*visibility*(.25+nl*key)*(1.-clay*.68);
+        result*=.965+.07*grain;
+        result+=vec3(.085,.064,.038)*rim*visibility;
+        // Only castings, steel fittings, hydraulics and gold trim receive
+        // the bright conductor reflections. Colored armor retains enamel.
+        if(metal>.5){
+          float satin=clamp(.29+.044*(variation-.5),.24,.38);
+          float width=.29*satin;
+          float keybox=card(R,normalize(vec3(.42,.48,.77)),vec2(.45,.33),width);
+          float silver=card(R,normalize(vec3(-.75,.27,.60)),vec2(.13,.68),width*.8);
+          float ceiling=card(R,normalize(vec3(-.16,.97,-.12)),vec2(.83,.19),width);
+          float back=card(R,normalize(vec3(.48,.48,-.73)),vec2(.33,.55),width);
+          float bar=card(R,normalize(vec3(.85,.12,.51)),vec2(.075,.58),width*.7);
+          float brushed=quick>.5?.5:noise3(p*vec3(.76,.04,.76));
+          vec3 studio=vec3(.12,.14,.16)+vec3(.28,.30,.34)*smoothstep(-.12,.84,R.y)
+                 +vec3(2.65,2.52,2.36)*keybox+vec3(2.27,2.45,2.72)*silver
+                 +vec3(2.5,2.64,2.8)*ceiling+vec3(1.6,1.74,1.94)*back
+                 +vec3(2.8)*bar+vec3(.87,.52,.14)*smoothstep(.15,1.,-R.y);
+          vec3 conductor=clamp(c+.025,.03,.87);
+          vec3 grazing=conductor+(1.-conductor)*rim*.7;
+          vec3 satinMetal=(c*diffuse*.31+min(direct,vec3(1.6))
+                       +studio*grazing*(1.-satin*.68))*visibility;
+          satinMetal*=1.-scored*.75;
+          satinMetal+=vec3(.8,.82,.84)*lip*.12*visibility*(.3+.7*nl);
+          satinMetal*=.99+.03*(brushed-.5);
+          result=mix(result,satinMetal,.86);
+        }
         if(clay<.5){
           if(headPart>.5){
             vec3 d=vec3(abs(p.x)-26.,p.y-71.,p.z-86.);

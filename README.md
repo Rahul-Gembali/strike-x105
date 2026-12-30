@@ -33,6 +33,6 @@ The archived profile tools and reference images remain in the repository for com
 
 Serve this folder over HTTP, for example with `python -m http.server 8000`, and open [localhost](http://localhost:8000). GitHub Pages serves the repository root on main. No API keys, backend or external runtime downloads are needed.
 
-The WebGL 2 renderer uses a depth prepass, dynamic key shadows, GGX highlights, layered metallic paint, directional studio reflections, brushed grain, and exposed metal at worn edges. It reduces filter samples during motion if rendering slows. When it is unavailable, software.js projects and depth-tests the same Three.js triangles on the CPU with interpolated metallic studio lighting and simplified shading. Reduced motion disables idle movement and camera easing.
+The WebGL 2 renderer uses a depth prepass, dynamic key shadows, GGX highlights, satin enamel on colored and white armor, selective brushed metal on mechanical fittings and gold trim, directional studio reflections, and subtle enamel wear. It reduces filter samples during motion if rendering slows. When it is unavailable, software.js projects and depth-tests the same Three.js triangles on the CPU with interpolated metallic studio lighting and simplified shading. Reduced motion disables idle movement and camera easing.
 
 Unofficial fan project. Gundam and its associated designs belong to their respective rights holders.

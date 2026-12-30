@@ -1,10 +1,10 @@
-import {foundry} from './foundry.js?v=11';
-import {limbs} from './limbs.js?v=11';
-import {equipment} from './equipment.js?v=11';
+import {foundry} from './foundry.js?v=12';
+import {limbs} from './limbs.js?v=12';
+import {equipment} from './equipment.js?v=12';
 export const paint={
-  white:0xcdd0d2,ivory:0xadb2b7,grey:0x828b96,blue:0x123ba9,royal:0x2148b7,navy:0x0c245b,
-  scarlet:0xde3028,red:0xb6201a,wine:0x701a13,
-  gold:0x1f9ad29,brass:0x1a86616,black:0x10121c,ink:0x120252e,steel:0x149505c,alloy:0x19aa0a8,
+  white:0xeeeae4,ivory:0xcac9c9,grey:0x9698a0,blue:0x103bc2,royal:0x244fd1,navy:0x0c2164,
+  scarlet:0xec3026,red:0xbd1916,wine:0x701410,
+  gold:0x1f9ad29,brass:0x1a86616,black:0x10121c,ink:0x120252e,steel:0x149505c,alloy:0x19aa0a8,silver:0x1c5c8cb,
   light:0x2ff1010,lens:0x21482fc,hot:0x2fff1e3
 };
 export function buildSuit(){
@@ -87,8 +87,8 @@ export function buildSuit(){
     axle(Y,[84,276,26],[86,276,26],3,3,8);
     // Tapered aerials have a distinct spine along the upper edge.
     panel(Y,(x,y)=>107+.17*x,8,1,[[22,266],[56,174],[34,264],[22,285]]);
-    panel(I,(x,y)=>106+.19*x,9,1.5,[[13,269],[44,253],[162,175],[49,275],[15,295]]);
-    panel(W,(x,y)=>110+.19*x,4,.8,[[28,263],[158,177],[50,266]]);
+    panel(paint.silver,(x,y)=>106+.19*x,9,1.5,[[13,269],[44,253],[162,175],[49,275],[15,295]]);
+    panel(paint.silver,(x,y)=>110+.19*x,4,.8,[[28,263],[158,177],[50,266]]);
     panel(Y,(x,y)=>112+.19*x,7,1,[[15,269],[45,251],[48,270],[14,294]]);
     const lamp=joint(h,'optic'+s,s*27,320,102);
     use(lamp,s);
@@ -138,9 +138,9 @@ export function buildSuit(){
     // Saber grips and vernier nozzles.
     axle(V,[139,455,-122],[166,383,-124],33,29);
     const stick=y=>[166+.277*(385-y),y,-125-.13*(385-y)];
-    axle(I,stick(411),stick(213),20,16,16);
+    axle(paint.silver,stick(411),stick(213),20,16,16);
     for(const y of [224,254,271,344,366])axle(S,stick(y+4),stick(y),18,18);
-    axle(W,stick(223),stick(212),18,15);axle(K,stick(211),stick(210),10);
+    axle(H,stick(223),stick(212),18,15);axle(K,stick(211),stick(210),10);
     axle(S,[93,522,-129],[100,605,-185],35,43,16);
     axle(V,[100,605,-185],[102,612,-190],35,34,16);
     axle(A,[102,612,-190],[103,615,-193],20,18,16);

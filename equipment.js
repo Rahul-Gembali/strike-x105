@@ -85,9 +85,9 @@ export function equipment(f,paint){
   star.forEach(([u,y],i)=>{
     const [v,t]=star[(i+1)%8];
     const p=point(u,y,skin(u,y)+21),q=point(v,t,skin(v,t)+21);
-    f.tri(tip,p,q,i%2?0xb97914:0xffc13e);
+    f.tri(tip,p,q,i%2?0x1b97914:0x1ffc13e);
     line(Y,[p,q],1.6);
-    if(i===0||i===4)line(0xffd06d,[tip,p],1.7)
+    if(i===0||i===4)line(0x1ffd06d,[tip,p],1.7)
   });
   // Bearing, twin braces and locking collar are visible from the back.
   for(const [a,b,r,c] of [[41,93,34,V],[84,110,45,S],[110,144,31,V],[136,153,48,H],[152,195,54,V]])

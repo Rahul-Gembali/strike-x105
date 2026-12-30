@@ -46,6 +46,20 @@ export function softwareRenderer(canvas,rig){
           const inv=1/Math.hypot(vx,vy,vz);vx*=inv;vy*=inv;vz*=inv;
           const nv=Math.max(.005,nx*vx+ny*vy+nz*vz);
           const rx=2*nv*nx-vx,ry=2*nv*ny-vy,rz=2*nv*nz-vz;
+          if(mat!==1||clay){
+            const key=Math.max(0,nx*.437+ny*.764+nz*.473);
+            const fill=Math.max(0,-nx*.71+ny*.36+nz*.61);
+            const bounce=Math.max(0,-ny);
+            const spec=(Math.pow(Math.max(0,nx*.254+ny*.312+nz*.915),38)
+              +.58*Math.pow(Math.max(0,-nx*.511+ny*.12+nz*.85),76))*.21;
+            for(let j=0;j<3;j++){
+              const base=clay?.58:colors[k+j];
+              if(!clay&&mat===2){out[j]=byte(base*2.4);continue}
+              const value=base*(.064+key*1.28+fill*(.245+.038*j)+bounce*(.49-.21*j))+spec;
+              out[j]=byte(value<.68?value:.68+.32*(value-.68)/(value-.36))
+            }
+            return;
+          }
           const card=(cx,cy,cz,w,h,blur)=>{
             const a=Math.hypot(cx,cz),xx=-cz/a,xz=cx/a;
             const ux=cy*xz,uy=-a,uz=-cy*xx;
@@ -62,8 +76,8 @@ export function softwareRenderer(canvas,rig){
           const top=card(-.16,.979,-.12,.83,.19,.07);
           const side=card(.85,.12,.51,.075,.58,.05)+card(.48,.48,-.73,.33,.55,.08)*.6;
           const horizon=Math.exp(-((ry*3.3+.29)**2));
-          const env=.125+.33*Math.max(0,ry)+.17*horizon+3.3*soft+2.8*strip+2.85*top+3.4*side;
-          const metal=clay?0:mat===1?.96:.77;
+          const env=.125+.33*Math.max(0,ry)+.17*horizon+2.65*soft+2.45*strip+2.64*top+2.8*side;
+          const metal=.95;
           const clearcoat=clay||mat===1?0:(.026+.12*rim)*env;
           for(let j=0;j<3;j++){
             const base=clay?.58:colors[k+j];
@@ -90,8 +104,8 @@ export function softwareRenderer(canvas,rig){
               const t=1-r-s;
               const distance=Math.min(t*edge[i]+r*edge[i+3]+s*edge[i+6],
                 t*edge[i+1]+r*edge[i+4]+s*edge[i+7],t*edge[i+2]+r*edge[i+5]+s*edge[i+8]);
-              gain=distance<.62?.61:distance<2.0?1.03:1;
-              if(!clay&&distance>.7&&distance<2.2)metalEdge=13+((col^row)&3)*4
+              gain=distance<.62?.67:distance<1.7?1.10:1;
+              if(!clay&&mat===1&&distance>.7&&distance<2.2)metalEdge=9+((col^row)&3)*2
             }
             px[p]=(s0[0]+r*dr+s*er)*gain+metalEdge;px[p+1]=(s0[1]+r*dg+s*eg)*gain+metalEdge;px[p+2]=(s0[2]+r*db+s*eb)*gain+metalEdge;px[p+3]=255
           }
