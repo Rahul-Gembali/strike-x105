@@ -1,6 +1,6 @@
-import {bake} from './occlusion.js?v=9';
+import {bake} from './occlusion.js?v=10';
 import * as T from './three.js';
-import {buildSuit} from './armor.js?v=9';
+import {buildSuit} from './armor.js?v=10';
 
 const el=id=>document.getElementById(id);
 const canvas=el('scene'),scale=el('scale'),status=el('status');
@@ -238,11 +238,11 @@ function look(head,breath){
   head.rotation.set(pitch,yaw,bank,'YXZ');
   // Rotate around the socket inside the helmet, allowing the neck to
   // extend on down-look so the chin clears the collar.
-  pivot.set(0,35,-14).applyQuaternion(head.quaternion);
+  pivot.set(0,35,-14).multiply(head.scale).applyQuaternion(head.quaternion);
   head.position.set(7*turn,319+down*27+Math.abs(turn)*4+breath*1.8,18+down*7).sub(pivot);
   for(const s of [-1,1]){
     const rod=rig['ram'+s];
-    target.set(36*s,18,26).applyQuaternion(head.quaternion).add(head.position).sub(rod.position);
+    target.set(36*s,18,26).multiply(head.scale).applyQuaternion(head.quaternion).add(head.position).sub(rod.position);
     rod.scale.y=target.length()/60;
     rod.quaternion.setFromUnitVectors(upAxis,target.normalize())
   }
@@ -277,13 +277,14 @@ function pose(){
     const side=s*x,shoulder=rig['arm'+s],elbow=rig['elbow'+s];
     stance(s,lateral,forward,y,reach);
     shoulder.position.set(s*(218+9*x*x),163-17*side+9*y,-side*21-52);
+    // Open the elbows as the knees bend so the equipment clears the shins.
+    const clearance=Math.max(0,-y)*(s<0 ? .155+.04*x : .04);
     shoulder.rotation.set(.095*side-.12*y,-.145*x,
-      .128*x+s*(.07*y+.035*x*x+.012*lift)-s*.103*Math.max(0,side),'YXZ');
+      .128*x+s*(.07*y+clearance+.035*x*x+.012*lift)-s*.103*Math.max(0,side),'YXZ');
     elbow.rotation.set(-.135*y-.072*side-.125*profile*profile,-.05*x,.07*x-s*.05*y,'YXZ');
   }
-  shield.position.x=79;
-  shield.rotation.set(.08*gy-.10*profile,-.165*gx+.21,-.108*gx+.075*Math.max(0,gx)-.035*gy-.094*gx*gy);
-  rifle.rotation.set(-.065*gy-.36*profile,-.085*gx-.21,-.12*gx+.13*Math.min(0,gx)+.033*gy-.167*gx*gy);
+  shield.rotation.set(.08*gy-.10*profile,-.15*gx+.57,-.108*gx+.075*Math.max(0,gx)-.035*gy-.094*gx*gy);
+  rifle.rotation.set(-.055*gy-.085*profile,-.075*gx-.085,-.251-.12*gx+.13*Math.min(0,gx)+.033*gy-.167*gx*gy);
   const close=T.MathUtils.smoothstep(zoom,.72,2);
   const sideView=sin(angle);
   cam.position.x=homeX+close*(183*x*Math.cos(angle)+sideView*(65-38*x*x-47*y+90*forward));
@@ -291,6 +292,24 @@ function pose(){
   // Project each contact patch independently. Its screen height changes
   // with perspective when the near foot passes in front of the far foot.
   base.updateMatrixWorld(true);
+  // In full view follow the equipment only if a tip reaches the frame.
+  // Project the muzzle and both ends of the shield in camera space.
+  if(zoom<.6&&rifle.visible){
+    let left=-Infinity,right=Infinity;
+    const keepInView=(part,x,y,z,r)=>{
+      pivot.set(x,y,z).applyMatrix4(part.matrixWorld);
+      const limit=cam.right*(1-pivot.z/rig.uniforms.distanceToModel.value)-r-24;
+      left=Math.max(left,pivot.x-limit);
+      right=Math.min(right,pivot.x+limit)
+    };
+    keepInView(rifle,0,-620,124,18);
+    keepInView(rifle,0,-200,124,67);
+    keepInView(shield,0,20,167,122);
+    keepInView(shield,-35,365,180,82);
+    keepInView(shield,67,-685,154,50);
+    const fit=left>right?(left+right)*.5:clamp(homeX,left,right);
+    cam.position.x=lerp(homeX,fit,1-T.MathUtils.smoothstep(zoom,0,.6))
+  }
   if(close>0){
     // Follow the skull center without locking the face to screen center.
     pivot.set(0,89,4).applyMatrix4(head.matrixWorld);
@@ -389,7 +408,7 @@ async function init(){
   scene.add(rig.base);
   prepareContacts();
   if(!gl){
-    const {softwareRenderer}=await import('./software.js?v=9');
+    const {softwareRenderer}=await import('./software.js?v=10');
     renderer=softwareRenderer(canvas,rig)
   }
   resize();frame();controls();window.onresize=()=>{resize();frame()};

@@ -2,7 +2,7 @@
 
 [Open the interactive Three.js portrait](https://rahul-gembali.github.io/strike-x105/)
 
-Move the cursor or drag one finger to aim. The eyes respond first. A critically damped neck follows the gaze independently, with about 31° of yaw each way relative to the chest. The collar extends when looking down, and paired tie rods follow the helmet. The slower torso and hip response carries the movement into the stance. The pelvis shifts toward the target. Knees and thighs turn independently as weight transfers through the ankles. Diagonal upward input lifts the unloaded heel, with a small recovery step toward the target and ground clearance calculated from the modeled boot sole. At full side angles the weight shift continues along the depth axis. The rifle and shield have a small amount of follow-through.
+Move the cursor or drag one finger to aim. The eyes respond first. A critically damped neck follows the gaze independently, with about 31° of yaw each way relative to the chest. The collar extends when looking down, and paired tie rods follow the helmet. The slower torso and hip response carries the movement into the stance. The pelvis shifts toward the target. Knees and thighs turn independently as weight transfers through the ankles. Diagonal upward input lifts the unloaded heel, with a small recovery step toward the target and ground clearance calculated from the modeled boot sole. At full side angles the weight shift continues along the depth axis. The rifle turns around the grip in the fist. The shield swings on a forearm bearing. The elbows open as the robot crouches to leave room for the knees. In full view the camera follows the equipment when it approaches the edge of the frame.
 
 | Control | Action |
 | --- | --- |
@@ -24,7 +24,7 @@ The current model is built entirely from articulated geometry in Three.js. The r
 - **foundry.js** generates machined polygon profiles, variable-section casings, shafts, face borders and paint finishes. It batches static pieces into one triangle mesh per moving group.
 - **armor.js** assembles the skeleton, moving optics, helmet, torso, backpack, waist and hip guards.
 - **limbs.js** models the shoulders, arm mechanisms, finger segments, leg and foot assemblies.
-- **equipment.js** builds the shield and rifle and forms the identification markings from strokes.
+- **equipment.js** builds the shield from folded armor panels, a faceted crest and internal braces. It models the rifle housing, grip, sight and barrel and forms the identification markings from strokes.
 - **occlusion.js** creates sixteen depth maps in the neutral pose for local shading. Moving parts keep this shading as they articulate. This approximates ambient occlusion and does not simulate light transport between moving parts.
 - **viewer.js** handles aim, turntable, framing, boot contact, tracking and gestures. Its perspective projection is applied in the vertex shader and mirrored in the canvas renderer.
 - **three.js** is a local bundle of Three.js r180. The page also bundles Anton and IBM Plex Mono with their license notices.
