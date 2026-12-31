@@ -19,7 +19,7 @@ Move the cursor or drag one finger to aim. The eyes respond first. A critically 
 | F | Toggle fullscreen when supported |
 | Home or 0 | Reset to the front, full body and centered aim |
 
-Phone tilt is opt-in for each session. It uses local orientation readings or the gravity vector from motion events. Tilt about 20–23° for full movement. A small dead zone filters hand tremor. Screen rotation and returning to the page reset the center. Pausing tracking switches tilt off. Touch remains available if the browser blocks sensor access.
+Phone tilt is opt-in for each session. It uses local orientation readings or the gravity vector from motion events. Tilt the phone down to look down and up to look up. Tilt about 20–23° for full movement. A small dead zone filters hand tremor. Screen rotation and returning to the page reset the center. Pausing tracking switches tilt off. Touch remains available if the browser blocks sensor access.
 
 ## How it works
 

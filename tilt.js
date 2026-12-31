@@ -69,7 +69,8 @@ export function tiltControls({onReset,onEnable}){
     previousTime=now;
     const factor=1-Math.exp(-dt/(which==='gravity'?105:42));
     const x=response(sample.roll-neutral.roll,23);
-    const y=response(sample.pitch-neutral.pitch,21);
+    // Downward device pitch maps to negative Y in the viewer.
+    const y=response(neutral.pitch-sample.pitch,21);
     target.x+=(x-target.x)*factor;
     target.y+=(y-target.y)*factor;
     // Some browsers stop sending events while the phone is still.

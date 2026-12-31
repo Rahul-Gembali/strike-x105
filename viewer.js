@@ -1,4 +1,4 @@
-import {tiltControls} from './tilt.js?v=13';
+import {tiltControls} from './tilt.js?v=14';
 import {bake} from './occlusion.js?v=12';
 import * as T from './three.js';
 import {buildSuit} from './armor.js?v=12';
