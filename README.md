@@ -7,19 +7,19 @@ Move the cursor or drag one finger to aim. The eyes respond first. A critically 
 | Control | Action |
 | --- | --- |
 | Left, Front, Right, Back or Q, W, E, B | Face a side, the front or the rear |
-| Tilt on touchscreens | Hold the phone comfortably and tap Tilt. Allow motion if prompted. Tilt to aim, drag to override, or tap Tilt again to switch off. |
+| Tilt on touchscreens | Hold the phone comfortably and tap Tilt. Allow motion if prompted. Tilt to aim, or tap Tilt again to restore pointer and touch aiming. |
 | Target beside Tilt | Use the current angle as the new center |
 | Rotation slider | Inspect any angle from −180° to +180° |
 | Cube icon or C | Toggle unpainted geometry inspection |
 | Shield icon or G | Hide or show the rifle and shield together |
 | Full body, Torso, Head or 1–3 | Select a camera view |
 | Wheel, pinch, slider or + and − | Adjust zoom |
-| Arrow keys | Aim |
+| Arrow keys | Aim when tilt is off |
 | Tracking or T | Toggle movement |
 | F | Toggle fullscreen when supported |
 | Home or 0 | Reset to the front, full body and centered aim |
 
-Phone tilt is opt-in for each session. It uses local orientation readings or the gravity vector from motion events. Tilt the phone down to look down and up to look up. Tilt about 20–23° for full movement. A small dead zone filters hand tremor. Screen rotation and returning to the page reset the center. Pausing tracking switches tilt off. Touch remains available if the browser blocks sensor access.
+Phone tilt is opt-in for each session. While enabled, aiming uses motion sensors exclusively. Pointer movement, drags, taps and arrow keys cannot override the tilt pose. Pinch zoom, rotation and view buttons remain available. It uses local orientation readings or the gravity vector from motion events. Tilt the phone down to look down and up to look up. Tilt about 20–23° for full movement. A small dead zone filters hand tremor. Screen rotation and returning to the page reset the center. Pausing tracking switches tilt off. Touch remains available if the browser blocks sensor access.
 
 ## How it works
 

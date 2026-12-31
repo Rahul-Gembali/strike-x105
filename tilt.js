@@ -19,7 +19,7 @@ export function response(delta,limit){
   return Math.sign(degrees)*t*(1.18-.18*t)
 }
 
-export function tiltControls({onReset,onEnable}){
+export function tiltControls({onReset,onEnable,onModeChange=()=>{}}){
   const button=document.getElementById('tilt'),center=document.getElementById('centerTilt');
   const group=document.getElementById('motion'),message=document.getElementById('motionStatus');
   const orientation=window.DeviceOrientationEvent,motion=window.DeviceMotionEvent;
@@ -39,7 +39,8 @@ export function tiltControls({onReset,onEnable}){
     button.setAttribute('aria-busy',String(pending));
     button.querySelector('span').textContent=pending?'Wait':'Tilt';
     center.hidden=!active;
-    document.body.classList.toggle('tilting',active)
+    document.body.classList.toggle('tilting',active);
+    onModeChange(active||pending)
   }
   function resetTarget(){
     target.x=target.y=0;
@@ -62,7 +63,7 @@ export function tiltControls({onReset,onEnable}){
       else window.removeEventListener('deviceorientation',attitude);
       pending=false;active=true;
       resetTarget();sync();
-      show('Tilt on · Tap the target to recenter')
+      show('Tilt only · Tap the target to recenter')
     }
     const now=performance.now();
     const dt=previousTime?Math.min(250,now-previousTime):0;

@@ -149,3 +149,6 @@ nav button[aria-pressed=true]{background:var(--ink);color:var(--amber)}
  #motionStatus{top:auto;bottom:max(4vh,env(safe-area-inset-bottom))}
 }
 .fallback #motion{display:none}
+
+/* Aiming is motion-only in tilt mode. Pinch and other zoom controls remain available. */
+.tilting #stage,.tilting #scene{cursor:default}

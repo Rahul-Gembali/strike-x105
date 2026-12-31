@@ -1,4 +1,4 @@
-import {tiltControls} from './tilt.js?v=14';
+import {tiltControls} from './tilt.js?v=15';
 import {bake} from './occlusion.js?v=12';
 import * as T from './three.js';
 import {buildSuit} from './armor.js?v=12';
@@ -27,7 +27,8 @@ function faceDirection(degrees){
   orbit.setAttribute('aria-valuetext',d===0?'Front':Math.abs(d)+' degrees '+(d<0?'left':'right'));
   document.querySelectorAll('[data-angle]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.angle===d||(+b.dataset.angle===180&&d===-180)));
   orbit.title=orbit.getAttribute('aria-valuetext');
-  aim.set(0,0);needsFrame=true;
+  if(!tilt?.enabled)aim.set(0,0);
+  needsFrame=true;
 }
 function inspect(){
   const clay=rig.uniforms.clay;
@@ -50,10 +51,13 @@ function setZoom(z){
   document.body.classList.toggle('close',goal>.42)
 }
 function point(x,y){
-  if(!tracking)return;
+  if(!tracking||tilt?.enabled)return;
   // Accelerate a little near center but keep turning all the way to the edge.
   const u=clamp(2*x/w-1,-1,1);
   aim.set(u*(1.23-.23*u*u),clamp((stageCenter-y)/aimHeight,-1,1))
+}
+function updateHint(tiltEnabled=tilt?.enabled){
+  el('hint').textContent=tracking?(tiltEnabled?'Tilt phone to track':touch?'Drag to track':'Move cursor to track'):'Tracking paused';
 }
 function track(){
   tracking=!tracking;
@@ -64,19 +68,20 @@ function track(){
     aim.set(0,0)
   }
   needsFrame=true;
-  el('hint').textContent=tracking?(touch?'Drag to track':'Move cursor to track'):'Tracking paused';
+  updateHint();
 }
 function distance(){
   const [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y)
 }
 function controls(){
-  if(touch)el('hint').textContent='Drag to track';
+  updateHint();
   tilt=tiltControls({
     onReset(){aim.set(0,0);needsFrame=true},
-    onEnable(){if(!tracking)track()}
+    onEnable(){if(!tracking)track()},
+    onModeChange:updateHint
   });
   window.addEventListener('pointermove',e=>{
-    if((e.pointerType==='touch'||tilt.active)&&!fingers.has(e.pointerId))return;
+    if((e.pointerType==='touch'||tilt.enabled)&&!fingers.has(e.pointerId))return;
     if(fingers.size===2&&fingers.has(e.pointerId)){
       const prev=distance();fingers.set(e.pointerId,e);
       setZoom(goal+Math.log(Math.max(distance(),1)/Math.max(prev,1)));return
@@ -90,8 +95,8 @@ function controls(){
     if(fingers.size===1)point(e.clientX,e.clientY)
   };
   canvas.onlostpointercapture=e=>{fingers.delete(e.pointerId)};
-  document.documentElement.onpointerleave=e=>{if(e.pointerType==='mouse')aim.set(0,0)};
-  window.onblur=()=>{fingers.clear();aim.set(0,0)};
+  document.documentElement.onpointerleave=e=>{if(e.pointerType==='mouse'&&!tilt.enabled)aim.set(0,0)};
+  window.onblur=()=>{fingers.clear();if(!tilt.enabled)aim.set(0,0)};
   canvas.onwheel=e=>{e.preventDefault();setZoom(goal-clamp(e.deltaY*(e.deltaMode?.045:.0016),-.25,.25))};
   views.forEach((b,i)=>b.onclick=()=>setZoom(i));
   scale.oninput=()=>setZoom(+scale.value);
@@ -128,8 +133,8 @@ function controls(){
     if(k==='-')setZoom(goal-.25);
     if(k==='0'||k==='home'){faceDirection(0);setZoom(0);if(tilt.active)tilt.recenter()}
     if(k.startsWith('arrow')&&tracking){
-      if(tilt.enabled)tilt.stop();
       e.preventDefault();
+      if(tilt.enabled)return;
       aim.x=clamp(aim.x+.2*((k==='arrowright')-(k==='arrowleft')),-1,1);
       aim.y=clamp(aim.y+.2*((k==='arrowup')-(k==='arrowdown')),-1,1)
     }
@@ -362,8 +367,8 @@ function animate(time){
   const prevAngle=angle;
   angle=lerp(angle,turn,reduced.matches?1:1-exp(-8.8*dt));
   if(Math.abs(turn-angle)<.0002)angle=turn;
-  // Keep finger aiming in charge for the entire drag or pinch.
-  const steering=tracking&&tilt.active&&!fingers.size;
+  // Tilt owns the aim even while a finger or mouse is held for zoom.
+  const steering=tracking&&tilt.active;
   if(steering)tilt.apply(aim,dt);
   bankWeight=lerp(bankWeight,steering?1:0,1-exp(-10*dt));
   damp(eyes,aim,34,dt);followHead(dt);damp(body,aim,8.7,dt);damp(gear,aim,6.5,dt);
