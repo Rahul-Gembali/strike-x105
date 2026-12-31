@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101216">
+<title>Rahul Gembali — Creative development &amp; AI</title>
+<meta name="description" content="Computer science student Rahul Gembali builds interactive websites, games and simulations. Explore Ananta Arcade, Kestrel, CampusQuiz and Mecha Lab.">
+<meta property="og:title" content="Rahul Gembali — Portfolio">
+<meta property="og:description" content="Games, interfaces and experiments in creative development.">
+<meta property="og:type" content="website">
+<link rel="icon" href="brand.svg">
+<link rel="preload" href="fonts/space.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/portrait.webp" as="image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="2.5"/><path d="m3 6 9 7 9-7"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z" /></symbol>
+<symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .8a11.5 11.5 0 0 0-3.64 22.41c.57.11.78-.25.78-.56v-2.14c-3.19.69-3.86-1.35-3.86-1.35-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.02 1.75 2.68 1.24 3.33.95.1-.74.4-1.25.73-1.54-2.54-.29-5.22-1.27-5.22-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.17a10.8 10.8 0 0 1 5.76 0c2.2-1.48 3.16-1.17 3.16-1.17.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.42-2.69 5.38-5.25 5.66.41.36.78 1.06.78 2.15v3.14c0 .31.21.67.79.56A11.5 11.5 0 0 0 12 .8Z"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+</defs></svg>
+<a class="skip" href="#work">Skip to projects</a>
+<main>
+<section id="home" class="hero">
+<header class="wrap">
+<a class="brand" href="#home" aria-label="Rahul Gembali home"><img width="62" height="35" src="brand.svg" alt="RG"></a>
+<nav id="nav" aria-label="Main"><a href="#work">Work</a><a href="#archive">Archive</a><a href="#journey">Journey</a><a href="#about">About</a></nav>
+<div class="topActions"><a href="#contact" class="talk"><svg><use href="#mail"/></svg>Let's talk</a><button class="round" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><i></i><i></i></button></div>
+</header>
+<div class="wrap heroMain">
+<div class="intro">
+<p class="eyebrow">Computer science student</p>
+<h1>Rahul <br>Gembali<span>.</span></h1>
+<p class="lead">I design interfaces, build games, and explore how AI agents can work together.</p>
+<div class="actions">
+<a class="btn hot" href="#work"><svg><use href="#grid"/></svg>View work</a>
+<a class="btn outline" href="https://github.com/Rahul-Gembali" target="_blank" rel="noopener"><svg><use href="#git"/></svg>GitHub</a>
+</div>
+</div>
+<div class="visual">
+<div class="stageArt" aria-hidden="true"><div class="ring"><i></i><b></b></div><div class="sun"></div><div class="cross c1"></div><div class="cross c2"></div><div class="cross c3"></div><div class="ruler"></div></div>
+<div id="portrait"><img alt="" src="assets/portrait.webp" class="poster" fetchpriority="high"><canvas id="scene" aria-label="Mecha Lab, an interactive 3D model that follows your pointer or phone tilt."></canvas></div>
+</div>
+</div>
+<div class="wrap heroFoot">
+<a class="scroll mono" href="#work"><span class="mouse"></span>Scroll to explore</a>
+<div class="robotActions">
+<div id="motion" hidden>
+<button class="mini" id="tilt" aria-pressed="false"><svg viewBox="0 0 24 24"><g transform="rotate(22 12 12)"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></g></svg><span>Tilt</span></button>
+<button class="round" id="centerTilt" title="Recenter tilt" aria-label="Recenter tilt" hidden><svg><use href="#target"/></svg></button></div>
+<button class="round" id="pause" aria-label="Pause tracking" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path class="bars" d="M6 5h4v14H6zm8 0h4v14h-4z"/><path class="play" d="M6 4v16l14-8z"/></svg></button>
+<a class="mini" id="explore" target="_blank" rel="noopener" href="https://rahul-gembali.github.io/strike-x105/"><svg><use href="#cube"/></svg>Explore 3D</a>
+<div id="motionStatus" role="status" hidden></div>
+</div>
+</div>
+</section>
+<section id="work" class="pad" data-theme="ananta">
+<div class="wrap"><p class="eyebrow">Selected work</p>
+<div class="showcase">
+<div class="choices" aria-label="Choose a featured project" role="group">
+<button data-feature="ananta" aria-pressed="true">Ananta Arcade</button>
+<button data-feature="kestrel" aria-pressed="false">Kestrel</button>
+<button data-feature="campus" aria-pressed="false">CampusQuiz</button>
+</div>
+<article id="feature" aria-live="polite">
+<button class="screen" id="preview" aria-label="Enlarge project preview"><img src="assets/ananta.webp" width="1360" height="836" alt="Ananta Arcade in a city inspired by Indian landmarks" loading="lazy"><span class="round"><svg><use href="#expand"/></svg></span></button>
+<div class="description"><div><h2 id="projectName">Ananta Arcade</h2><p id="summary">A driving game set in an Indian-inspired city, with five road environments to explore.</p></div>
+<div class="actions"><a class="btn hot" id="visit" href="https://rahul-gembali.github.io/ananta-arcade/" target="_blank" rel="noopener">Play game</a><button class="more" id="study">Case study</button></div></div>
+</article>
+</div></div>
+</section>
+<section class="pad" id="archive"><div class="wrap">
+<div class="sectionTop"><h2>Project archive<span>.</span></h2>
+<div class="filters" role="group" aria-label="Filter archive"><button data-filter="All" aria-pressed="true">All</button><button data-filter="Motion">Motion</button><button data-filter="Games">Games</button><button data-filter="Tools">Tools</button></div></div>
+<div id="projects"></div>
+<button id="moreArchive" class="btn outline">Show all projects</button>
+</div></section>
+<section id="journey" class="pad"><div class="wrap journeyGrid">
+<div><p class="eyebrow">My journey</p><h2>Experience <br>&amp; education<span>.</span></h2></div>
+<div class="timeline">
+<article><p class="mono">2026</p><h3>IGNITE hackathon</h3><p>I built Kestrel for a 25-hour hackathon. Our team presented the simulator in the final evaluation, and I received a Certificate of Achievement.</p></article>
+<article><p class="mono">2026 — 2030 expected</p><h3>BTech in Computer Science and Engineering</h3><p>Avanthi Institute of Engineering and Technology, Andhra Pradesh. I’m in my first year, learning C and building projects outside class.</p></article>
+<article><p class="mono">2026 · One month</p><h3>Cyber Cell intern</h3><p>On-site internship with Visakhapatnam City Police at the Cyber Cell in Yendada and the Commissioner’s Office.</p></article>
+</div></div></section>
+<section id="recognition"><div class="gallery">
+<h2>Milestones<span>.</span></h2>
+<div class="galleryArt" aria-hidden="true"></div>
+<div id="return"><img src="assets/standing.webp" alt="" class="poster" loading="lazy"></div>
+<div id="decks"></div>
+<div class="pages" aria-label="Milestones" role="group"></div>
+</div></section>
+<section id="about" class="pad"><div class="wrap aboutGrid"><div><p class="eyebrow">About me</p><h2>Hi, I’m Rahul<span>.</span></h2></div>
+<div><p class="bio">I’m a first-year computer science student in Andhra Pradesh. I like building things that respond to people.</p>
+<p>It started with small experiments, like getting an illustrated owl to follow a cursor. With Mecha Lab, I kept asking what would make the movement feel believable. The answer went all the way down to the robot’s ankles.</p>
+<p>I use Codex and Antigravity to turn ideas into prototypes. I’m learning how AI agents can share tools and divide up work, and how to tell when their output needs another pass.</p>
+</div></div></section>
+<footer id="contact"><div class="wrap">
+<p class="eyebrow">Open to internships and collaborations</p>
+<h2>Let’s talk<span>.</span></h2>
+<div class="contactLine"><a class="email" href="mailto:rahulgembali2008@gmail.com">rahulgembali2008@gmail.com</a><button class="round" id="copy" aria-label="Copy email address" title="Copy email"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button><span id="feedback" role="status"></span></div>
+<div class="end"><img src="brand.svg" alt="RG" width="48" height="27"><a href="https://github.com/Rahul-Gembali" target="_blank" rel="noopener">GitHub</a><a href="https://in.linkedin.com/in/rahul-gembali/" target="_blank" rel="noopener">LinkedIn</a><a href="#home">Back to top</a></div>
+</div></footer>
+</main>
+<dialog id="detail" aria-labelledby="detailTitle"><div class="dialogInside"><div class="dialogBar"><h2 id="detailTitle"></h2><button class="round" id="dismiss" aria-label="Close" autofocus><svg><use href="#close"/></svg></button></div><div id="detailBody"></div></div></dialog>
+<script type="module" src="app.js"></script>
+<script type="module" src="mecha/portrait.js"></script>
+</body></html>
