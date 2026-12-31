@@ -121,3 +121,31 @@ nav button[aria-pressed=true]{background:var(--ink);color:var(--amber)}
  .tools{gap:7px}.brand span{font-size:16px}
 }
 @media(max-width:380px){.brand span{display:none}.tools{gap:6px}}
+
+/* The tilt switches share the title row on phones. */
+#motion{position:absolute;right:var(--edge);top:calc(max(4.4vh,env(safe-area-inset-top)) + 54px);display:flex;gap:6px;align-items:center}
+#motion button{height:38px;border:1.5px solid var(--ink);border-radius:24px;gap:6px;padding:0 12px;font-size:11px;background:var(--amber);touch-action:manipulation}
+#motion button[aria-pressed=true]{background:var(--ink);color:var(--amber)}
+#motion button[aria-busy=true]{border-style:dashed}
+#motion #centerTilt{width:38px;padding:0}
+#motion svg{width:18px;height:18px}
+#motionStatus{position:absolute;z-index:2;left:50%;top:calc(max(4.4vh,env(safe-area-inset-top)) + 57px);transform:translateX(-50%);pointer-events:none;background:var(--ink);color:var(--amber);padding:9px 14px;border-radius:20px;font-size:11px;text-align:center;width:max-content;max-width:90%}
+@media(max-aspect-ratio:1/1),(max-width:700px){
+ #motion{top:calc(max(3vh,env(safe-area-inset-top)) + 45px)}
+ #motionStatus{top:calc(max(3vh,env(safe-area-inset-top)) + 90px)}
+ #motion button{font-size:10px;height:36px;padding:0 10px}
+ #motion #centerTilt{width:36px}
+}
+@media(max-width:410px) and (orientation:portrait){
+ .tilting .identity{gap:6px}
+ .tilting .identity .code,.tilting .identity h1,.tilting .identity h1 span{font-size:10px}
+ .tilting .identity h1{padding-left:6px}
+}
+@media(max-width:349px) and (orientation:portrait){
+ #motion:not([hidden])~.identity .code{display:none}
+ #motion:not([hidden])~.identity h1{border:0;padding-left:0}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #motionStatus{top:auto;bottom:max(4vh,env(safe-area-inset-bottom))}
+}
+.fallback #motion{display:none}

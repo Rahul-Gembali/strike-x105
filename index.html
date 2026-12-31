@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#ffc400">
 <title>Strike Gundam • Mecha Lab</title>
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <main aria-label="Interactive Strike Gundam">
   <div id="stage">
     <div id="floor"><i></i><i></i></div>
-    <canvas id="scene" aria-label="3D Strike Gundam. Move the pointer, drag a finger or use arrow keys to aim."></canvas>
+    <canvas id="scene" aria-label="3D Strike Gundam. Move the pointer, drag a finger, enable phone tilt or use arrow keys to aim."></canvas>
   </div>
   <header>
     <div class="brand"><img src="mark.svg" alt=""><span>MECHA LAB</span></div>
@@ -25,6 +25,13 @@
       </button>
     </div>
   </header>
+  <div id="motion" role="group" aria-label="Phone motion" hidden>
+    <button id="tilt" type="button" aria-label="Tilt control" aria-pressed="false" title="Tilt to control the robot">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(24 12 12)"><rect x="6.5" y="2" width="11" height="20" rx="2"/><path d="M10 19h4"/></g><path d="m3 11-2-3 3-2m17 7 2 3-3 2"/></svg><span>Tilt</span>
+    </button>
+    <button id="centerTilt" type="button" aria-label="Recenter tilt" title="Recenter tilt" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg></button>
+  </div>
+  <div id="motionStatus" role="status" aria-live="polite" hidden></div>
   <section class="identity" aria-label="GAT-X105 Strike Gundam">
     <div class="code"><i></i>GAT-X105</div>
     <h1>STRIKE<span>GUNDAM</span></h1>
@@ -48,5 +55,5 @@
   </footer>
   <p id="status" role="status">Loading model…</p>
 </main>
-<script type="module" src="viewer.js?v=12"></script>
+<script type="module" src="viewer.js?v=13"></script>
 </body></html>

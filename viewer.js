@@ -1,3 +1,4 @@
+import {tiltControls} from './tilt.js?v=13';
 import {bake} from './occlusion.js?v=12';
 import * as T from './three.js';
 import {buildSuit} from './armor.js?v=12';
@@ -14,6 +15,7 @@ let zoom=0,goal=0,tracking=true,touch=matchMedia('(pointer: coarse)').matches;
 let homeX=570,homeY=-1080;
 let idle=false,needsFrame=true;
 let w=0,h=0,renderer,rig,cam,scene,then=0,elapsed=0,raf;
+let tilt,bankWeight=0;
 const fingers=new Map();
 let stageCenter=.5,aimHeight=.5;
 let angle=0,turn=0,unit=1;
@@ -57,7 +59,11 @@ function track(){
   tracking=!tracking;
   el('track').setAttribute('aria-pressed',tracking);
   el('track').querySelector('span').textContent=tracking?'Tracking':'Paused';
-  if(!tracking)aim.set(0,0);needsFrame=true;
+  if(!tracking){
+    if(tilt?.enabled)tilt.stop();
+    aim.set(0,0)
+  }
+  needsFrame=true;
   el('hint').textContent=tracking?(touch?'Drag to track':'Move cursor to track'):'Tracking paused';
 }
 function distance(){
@@ -65,8 +71,12 @@ function distance(){
 }
 function controls(){
   if(touch)el('hint').textContent='Drag to track';
+  tilt=tiltControls({
+    onReset(){aim.set(0,0);needsFrame=true},
+    onEnable(){if(!tracking)track()}
+  });
   window.addEventListener('pointermove',e=>{
-    if(e.pointerType==='touch'&&!fingers.has(e.pointerId))return;
+    if((e.pointerType==='touch'||tilt.active)&&!fingers.has(e.pointerId))return;
     if(fingers.size===2&&fingers.has(e.pointerId)){
       const prev=distance();fingers.set(e.pointerId,e);
       setZoom(goal+Math.log(Math.max(distance(),1)/Math.max(prev,1)));return
@@ -116,8 +126,9 @@ function controls(){
     if(e.target===orbit&&k.startsWith('arrow'))return;
     if(k==='+'||k==='=')setZoom(goal+.25);
     if(k==='-')setZoom(goal-.25);
-    if(k==='0'||k==='home'){faceDirection(0);setZoom(0)}
+    if(k==='0'||k==='home'){faceDirection(0);setZoom(0);if(tilt.active)tilt.recenter()}
     if(k.startsWith('arrow')&&tracking){
+      if(tilt.enabled)tilt.stop();
       e.preventDefault();
       aim.x=clamp(aim.x+.2*((k==='arrowright')-(k==='arrowleft')),-1,1);
       aim.y=clamp(aim.y+.2*((k==='arrowup')-(k==='arrowdown')),-1,1)
@@ -269,8 +280,9 @@ function pose(){
   const gx=gear.x*gain(gear.x),gy=gear.y;
   pelvis.position.set(shift,157-14*reach+7*y-25*Math.max(0,-y),forward*67-6*y);
   pelvis.rotation.set(-y*.032+forward*.048,x*.166,-lateral*.064,'YXZ');
-  waist.rotation.set(-y*.06+forward*.045,x*.125,-lateral*.05,'YXZ');
-  thorax.rotation.set(-y*.079+breath*.008,x*.166,-x*.053,'YXZ');
+  // Lean with gravity through the waist, leaving the feet planted.
+  waist.rotation.set(-y*.06+forward*.045,x*.125,-lateral*(.05+.063*bankWeight),'YXZ');
+  thorax.rotation.set(-y*.079+breath*.008+forward*.037*bankWeight,x*.166,-x*.053-lateral*.041*bankWeight,'YXZ');
   thorax.position.y=135+breath*4+9*y;
   look(head,breath);
   for(const s of [-1,1]){
@@ -280,7 +292,7 @@ function pose(){
     // Open the elbows as the knees bend so the equipment clears the shins.
     const clearance=Math.max(0,-y)*(s<0 ? .155+.04*x : .04);
     shoulder.rotation.set(.095*side-.12*y,-.145*x,
-      .128*x+s*(.07*y+clearance+.035*x*x+.012*lift)-s*.103*Math.max(0,side),'YXZ');
+      .128*x+.088*lateral*bankWeight+s*(.07*y+clearance+.035*x*x+.012*lift)-s*.103*Math.max(0,side),'YXZ');
     elbow.rotation.set(-.135*y-.072*side-.125*profile*profile,-.05*x,.07*x-s*.05*y,'YXZ');
   }
   shield.rotation.set(.08*gy-.10*profile,-.15*gx+.57,-.108*gx+.075*Math.max(0,gx)-.035*gy-.094*gx*gy);
@@ -350,6 +362,10 @@ function animate(time){
   const prevAngle=angle;
   angle=lerp(angle,turn,reduced.matches?1:1-exp(-8.8*dt));
   if(Math.abs(turn-angle)<.0002)angle=turn;
+  // Keep finger aiming in charge for the entire drag or pinch.
+  const steering=tracking&&tilt.active&&!fingers.size;
+  if(steering)tilt.apply(aim,dt);
+  bankWeight=lerp(bankWeight,steering?1:0,1-exp(-10*dt));
   damp(eyes,aim,34,dt);followHead(dt);damp(body,aim,8.7,dt);damp(gear,aim,6.5,dt);
   if(rig.uniforms.quick){
     if(!idle)lag=clamp(lag+(dt>.034?1:-.3),0,15);
@@ -360,7 +376,7 @@ function animate(time){
   }
   pose();
   // A paused or reduced-motion view can keep its last frame when settled.
-  const settled=(!tracking||reduced.matches)&&angle===turn&&zoom===goal&&gear.distanceToSquared(aim)<1e-7&&neck.distanceToSquared(aim)<1e-8&&velocity.lengthSq()<1e-6;
+  const settled=(!tracking||reduced.matches)&&Math.abs(bankWeight-(steering?1:0))<.001&&angle===turn&&zoom===goal&&gear.distanceToSquared(aim)<1e-7&&neck.distanceToSquared(aim)<1e-8&&velocity.lengthSq()<1e-6;
   if(!idle||!settled||needsFrame||previous!==zoom||prevAngle!==angle)renderSuit();
   idle=settled;needsFrame=false;
   raf=requestAnimationFrame(animate)

@@ -7,6 +7,8 @@ Move the cursor or drag one finger to aim. The eyes respond first. A critically 
 | Control | Action |
 | --- | --- |
 | Left, Front, Right, Back or Q, W, E, B | Face a side, the front or the rear |
+| Tilt on touchscreens | Hold the phone comfortably and tap Tilt. Allow motion if prompted. Tilt to aim, drag to override, or tap Tilt again to switch off. |
+| Target beside Tilt | Use the current angle as the new center |
 | Rotation slider | Inspect any angle from −180° to +180° |
 | Cube icon or C | Toggle unpainted geometry inspection |
 | Shield icon or G | Hide or show the rifle and shield together |
@@ -16,6 +18,8 @@ Move the cursor or drag one finger to aim. The eyes respond first. A critically 
 | Tracking or T | Toggle movement |
 | F | Toggle fullscreen when supported |
 | Home or 0 | Reset to the front, full body and centered aim |
+
+Phone tilt is opt-in for each session. It uses local orientation readings or the gravity vector from motion events. Tilt about 20–23° for full movement. A small dead zone filters hand tremor. Screen rotation and returning to the page reset the center. Pausing tracking switches tilt off. Touch remains available if the browser blocks sensor access.
 
 ## How it works
 
